@@ -80,7 +80,7 @@ const amenities = [
   { icon: Wifi, label: "In-room Wi-Fi" },
 ];
 
-const gallery = [
+const roomGallery = [
   {
     src: roomImage,
     alt: "Guest room with a king bed and sitting area at Exuma Yacht Club.",
@@ -92,9 +92,14 @@ const gallery = [
     caption: "A quiet place to settle in",
   },
   {
-    src: getPublicAssetPath("/images/marina-1.jpg"),
-    alt: "Marina docks and boats at sunset.",
-    caption: "Evenings around the marina",
+    src: terraceImage,
+    alt: "Covered guest terrace with turquoise seating at Exuma Yacht Club.",
+    caption: "A shaded terrace by the water",
+  },
+  {
+    src: "/uploads/rooms/EYC3/796f7993-970c-4ca2-b597-2fbec533b578.jpg",
+    alt: "Interior detail from a guest room at Exuma Yacht Club.",
+    caption: "Details made for easy island days",
   },
 ];
 
@@ -274,26 +279,26 @@ export default async function StayPage() {
         <Container>
           <Reveal className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="overline-label">A look around</p>
+              <p className="overline-label">Rooms gallery</p>
               <h2
                 id="stay-gallery-heading"
                 className="mt-3 font-display text-3xl leading-tight font-medium text-navy-900 sm:text-4xl"
               >
-                Life by the harbour
+                Settle in by the harbour
               </h2>
             </div>
             <p className="max-w-md text-sm leading-relaxed text-ink-500">
-              A glimpse of the guest spaces and marina setting at Exuma Yacht
-              Club.
+              Explore the guest rooms, bedroom details, and covered terrace
+              spaces at Exuma Yacht Club.
             </p>
           </Reveal>
-          <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
-            {gallery.map((image, index) => (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {roomGallery.map((image, index) => (
               <figure
                 key={image.src}
                 className={`img-zoom relative overflow-hidden rounded border border-sand-300 bg-white ${
                   index === 0
-                    ? "aspect-[4/3] lg:row-span-2 lg:aspect-auto lg:min-h-[32rem]"
+                    ? "aspect-[4/3] sm:row-span-2 sm:aspect-auto"
                     : "aspect-[16/10]"
                 }`}
               >
@@ -301,11 +306,7 @@ export default async function StayPage() {
                   src={image.src}
                   alt={image.alt}
                   fill
-                  sizes={
-                    index === 0
-                      ? "(min-width: 1024px) 58vw, 100vw"
-                      : "(min-width: 1024px) 34vw, 100vw"
-                  }
+                  sizes="(min-width: 640px) 50vw, 100vw"
                   className="object-cover"
                 />
                 <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-950/80 to-transparent px-4 pb-4 pt-10 text-sm font-medium text-white sm:px-5 sm:pb-5">

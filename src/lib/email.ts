@@ -102,8 +102,21 @@ export function getEmailProvider(): EmailProvider {
 
 let warned = false;
 
+async function sendWithRetry(provider: EmailProvider, message: EmailMessage): Promise<boolean> {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await provider.send(message);
+      return true;
+    } catch (error) {
+      console.error(`[email] ${provider.id} attempt ${attempt} failed:`, error);
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+    }
+  }
+  return false;
+}
+
 /** Fire-and-log email send. Never throws — notifications must not break requests. */
-export async function sendNotification(message: EmailMessage): Promise<void> {
+export async function sendNotification(message: EmailMessage): Promise<boolean> {
   const provider = getEmailProvider();
   const target = message.to;
   if (!provider.configured || !target) {
@@ -115,28 +128,20 @@ export async function sendNotification(message: EmailMessage): Promise<void> {
       warned = true;
     }
     console.info(`[email:dev] "${message.subject}" → ${target ?? "(no recipient)"}`);
-    return;
+    return false;
   }
-  try {
-    await provider.send({ ...message, to: target });
-  } catch (err) {
-    console.error("[email] notification failed:", err);
-  }
+  return sendWithRetry(provider, { ...message, to: target });
 }
 
 /** Customer-facing transactional email (order confirmations). Never throws. */
-export async function sendCustomerEmail(message: EmailMessage): Promise<void> {
+export async function sendCustomerEmail(message: EmailMessage): Promise<boolean> {
   const provider = getEmailProvider();
   if (!provider.configured) {
     if (!warned) {
       console.warn("[email] provider not configured — customer emails are skipped.");
       warned = true;
     }
-    return;
+    return false;
   }
-  try {
-    await provider.send(message);
-  } catch (err) {
-    console.error("[email] customer email failed:", err);
-  }
+  return sendWithRetry(provider, message);
 }

@@ -78,9 +78,11 @@ function itemRows(order: Order): string {
     return `<tr>
       <td style="padding:12px 0;border-bottom:1px solid #E7DCC6;vertical-align:top;width:68px;">${image}</td>
       <td style="padding:12px 10px;border-bottom:1px solid #E7DCC6;vertical-align:top;color:#0D2935;font-size:14px;line-height:20px;">
-        <strong>${escapeHtml(item.name)}</strong>${variant ? `<br><span style="color:#6B7477;font-size:12px;">${variant}</span>` : ""}<br><span style="color:#6B7477;font-size:12px;">Quantity ${item.qty}</span>
+        <strong>${escapeHtml(item.name)}</strong>${variant ? `<br><span style="color:#6B7477;font-size:12px;">${variant}</span>` : ""}
       </td>
-      <td style="padding:12px 0;border-bottom:1px solid #E7DCC6;text-align:right;vertical-align:top;color:#0D2935;font-size:14px;white-space:nowrap;">${formatMoney(item.priceCents * item.qty, order.currency)}</td>
+      <td style="padding:12px 6px;border-bottom:1px solid #E7DCC6;text-align:center;vertical-align:top;color:#0D2935;font-size:13px;">${item.qty}</td>
+      <td style="padding:12px 6px;border-bottom:1px solid #E7DCC6;text-align:right;vertical-align:top;color:#0D2935;font-size:13px;white-space:nowrap;">${formatMoney(item.priceCents, order.currency)}</td>
+      <td style="padding:12px 0;border-bottom:1px solid #E7DCC6;text-align:right;vertical-align:top;color:#0D2935;font-size:13px;white-space:nowrap;">${formatMoney(item.priceCents * item.qty, order.currency)}</td>
     </tr>`;
   }).join("");
 }
@@ -134,10 +136,25 @@ export function buildTransactionalOrderEmail(
   const statusMessage = status === "ready"
     ? `Your order is ready for collection at the Exuma Yacht Club marina gift shop. Please bring your order number when you arrive.`
     : rendered.body;
-  const logoUrl = "/logo/EYCflag.png";
+  const logoUrl = `${site.url.replace(/\/$/, "")}/logo/EYCflag.png`;
   const pickupOrDelivery = pickup
     ? `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#F7F1E5;border-left:3px solid #B18A4A;"><strong style="color:#0D2935;font-size:14px;">Pickup details</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">Exuma Yacht Club marina gift shop<br>Queen's Highway, George Town, The Bahamas<br>Please bring your order number.</span></div></td></tr>`
     : `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#F7F1E5;border-left:3px solid #B18A4A;"><strong style="color:#0D2935;font-size:14px;">Delivery details</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">${addressHtml(order)}</span>${meaningful(order.shippingCarrier) ? `<br><span style="color:#4F5D61;font-size:13px;">Carrier: ${escapeHtml(order.shippingCarrier)}</span>` : ""}${meaningful(order.trackingNumber) ? `<br><span style="color:#4F5D61;font-size:13px;">Tracking: ${escapeHtml(order.trackingNumber)}</span>` : ""}</div></td></tr>`;
+  const paymentMethodLabel = order.paymentMethod === "stripe"
+    ? "Stripe"
+    : order.paymentMethod === "at_pickup"
+      ? "Pay at pickup"
+      : order.paymentMethod.startsWith("demo_")
+        ? "Demo payment"
+        : order.paymentMethod;
+  const paymentReference = meaningful(order.paymentReference) ? order.paymentReference : "";
+  const phone = meaningful(order.phone) ? order.phone : "";
+  const paymentDate = order.paymentDate
+    ? new Date(order.paymentDate).toLocaleString("en-US")
+    : order.paymentStatus === "paid"
+      ? new Date(order.createdAt).toLocaleString("en-US")
+      : "Not available";
+  const orderTotals = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${summaryRow("Subtotal", formatMoney(order.subtotalCents, order.currency))}${(order.discountCents ?? 0) > 0 ? summaryRow("Discount", `-${formatMoney(order.discountCents ?? 0, order.currency)}`) : ""}${(order.shippingFeeCents ?? 0) > 0 ? summaryRow("Shipping", formatMoney(order.shippingFeeCents ?? 0, order.currency)) : ""}${(order.taxCents ?? 0) > 0 ? summaryRow("Tax", formatMoney(order.taxCents ?? 0, order.currency)) : ""}${(order.additionalFeeCents ?? 0) > 0 ? summaryRow("Additional fees", formatMoney(order.additionalFeeCents ?? 0, order.currency)) : ""}<tr><td style="padding:10px 0 0;border-top:1px solid #E7DCC6;font-size:14px;font-weight:bold;color:#0D2935;">Grand total</td><td style="padding:10px 0 0;border-top:1px solid #E7DCC6;text-align:right;font-size:16px;font-weight:bold;color:#0D2935;">${formatMoney(order.totalCents, order.currency)}</td></tr>${summaryRow("Amount paid", formatMoney(order.amountPaidCents ?? (order.paymentStatus === "paid" ? order.totalCents : 0), order.currency))}${(order.outstandingBalanceCents ?? 0) > 0 ? summaryRow("Outstanding balance", formatMoney(order.outstandingBalanceCents ?? 0, order.currency)) : ""}</table>`;
   const cancellationReason = status === "cancelled" && meaningful(order.cancellationReason)
     ? `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#FBF1EF;border-left:3px solid #9A3F35;"><strong style="color:#0D2935;font-size:14px;">Cancellation reason</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">${escapeHtml(order.cancellationReason)}</span></div></td></tr>`
     : "";
@@ -146,9 +163,12 @@ export function buildTransactionalOrderEmail(
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FFFFFF;">
 <tr><td align="center" style="background:#0D2935;padding:28px 24px 24px;"><img src="${escapeHtml(logoUrl)}" width="120" alt="Exuma Yacht Club" style="display:block;width:120px;height:auto;border:0;"><div style="margin-top:12px;color:#F7F1E5;font-size:11px;letter-spacing:2px;font-weight:bold;">EXUMA YACHT CLUB</div><div style="margin-top:5px;color:#B18A4A;font-size:10px;letter-spacing:1.5px;">GEORGE TOWN · BAHAMAS</div></td></tr>
 <tr><td style="padding:34px 28px 30px;"><div style="display:inline-block;padding:6px 10px;border:1px solid ${statusColors[status]};color:${statusColors[status]};font-size:10px;font-weight:bold;letter-spacing:1.5px;">${escapeHtml(label.toUpperCase())}</div><h1 style="margin:16px 0 8px;color:#0D2935;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:36px;font-weight:normal;">${escapeHtml(rendered.subject)}</h1><p style="margin:0;color:#6B7477;font-size:13px;">Order <strong style="color:#0D2935;">${escapeHtml(order.orderNumber)}</strong></p><div style="margin-top:20px;width:44px;height:2px;background:#B18A4A;"></div><p style="margin:22px 0 0;color:#405054;font-size:14px;line-height:23px;">${statusMessage}</p></td></tr>
-<tr><td style="padding:0 28px 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E7DCC6;border-bottom:1px solid #E7DCC6;padding:12px 0;">${summaryRow("Order date", new Date(order.createdAt).toLocaleDateString("en-US"))}${summaryRow("Customer", order.customerName)}${summaryRow("Total", formatMoney(order.totalCents, order.currency))}${summaryRow("Payment", paymentStatusLabel(order))}${summaryRow("Fulfilment", delivery)}${summaryRow("Status", label)}</table>${cancellationReason}${pickupOrDelivery}</td></tr>
-<tr><td style="padding:0 28px 30px;"><h2 style="margin:0 0 8px;color:#0D2935;font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:normal;">Order summary</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemRows(order)}<tr><td colspan="2" style="padding:16px 0 0;color:#6B7477;font-size:13px;">Order total</td><td style="padding:16px 0 0;text-align:right;color:#0D2935;font-size:16px;font-weight:bold;white-space:nowrap;">${formatMoney(order.totalCents, order.currency)}</td></tr></table></td></tr>
+<tr><td style="padding:0 28px 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E7DCC6;border-bottom:1px solid #E7DCC6;padding:12px 0;">${summaryRow("Order date", new Date(order.createdAt).toLocaleDateString("en-US"))}${summaryRow("Customer", order.customerName)}${summaryRow("Email", order.email)}${summaryRow("Phone", phone)}${summaryRow("Payment status", paymentStatusLabel(order))}${summaryRow("Payment method", paymentMethodLabel)}${summaryRow("Payment date", paymentDate)}${paymentReference ? summaryRow("Payment reference", paymentReference) : ""}${summaryRow("Fulfilment", delivery)}${summaryRow("Status", label)}</table>${cancellationReason}${pickupOrDelivery}</td></tr>
+<tr><td style="padding:0 28px 30px;"><h2 style="margin:0 0 8px;color:#0D2935;font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:normal;">Order items</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:8px 6px;border-bottom:1px solid #E7DCC6;font-size:11px;font-weight:bold;color:#6B7477;">Item</td><td style="padding:8px 6px;border-bottom:1px solid #E7DCC6;text-align:center;font-size:11px;font-weight:bold;color:#6B7477;">Qty</td><td style="padding:8px 6px;border-bottom:1px solid #E7DCC6;text-align:right;font-size:11px;font-weight:bold;color:#6B7477;">Unit</td><td style="padding:8px 0;border-bottom:1px solid #E7DCC6;text-align:right;font-size:11px;font-weight:bold;color:#6B7477;">Total</td></tr>${itemRows(order)}</table><div style="margin-top:16px;">${orderTotals}</div></td></tr>
 <tr><td style="background:#0D2935;padding:26px 28px;text-align:center;color:#F7F1E5;"><div style="font-family:Georgia,'Times New Roman',serif;font-size:18px;">Exuma Yacht Club</div><div style="margin-top:5px;color:#B18A4A;font-size:11px;letter-spacing:1px;">GEORGE TOWN, BAHAMAS</div><div style="margin-top:14px;color:#C8D0D0;font-size:12px;line-height:20px;">${escapeHtml(site.phone.label)} · ${escapeHtml(site.url)}<br>Thank you for choosing Exuma Yacht Club.</div></td></tr>
 </table></td></tr></table></body></html>`;
-  return { subject: rendered.subject, html, text: plainTextBody(order, status, statusMessage) };
+  const subject = status === "pending"
+    ? `Exuma Yacht Club — Order Confirmation #${order.orderNumber}`
+    : rendered.subject;
+  return { subject, html, text: plainTextBody(order, status, statusMessage) };
 }

@@ -17,52 +17,36 @@ export const dynamic = "force-dynamic";
 const differenceCards = [
   {
     icon: "waves",
-    title: "Stay on the Water",
-    highlight: "Waterfront rooms at EYC",
-    description:
-      "Settle into a relaxed island base on the edge of Elizabeth Harbour.",
-    detail:
-      "Enjoy comfortable accommodation, a waterfront setting and the easy rhythm of life by the harbour.",
-  },
-  {
-    icon: "location",
-    title: "The Heart of George Town",
-    highlight: "Everything close by",
-    description:
-      "Stay in the centre of island life, with town essentials just across the street.",
-    detail:
-      "EYC is located in the heart of George Town, putting shops, local flavours and harbour life within easy reach.",
+    title: "Waterfront Accommodation",
+    highlight: "Stay by Elizabeth Harbour",
+    description: "Comfortable rooms in the heart of George Town.",
+    detail: "Comfortable waterfront rooms in the heart of George Town.",
   },
   {
     icon: "ship",
-    title: "Stocking Island Beaches",
-    highlight: "A five-minute boat taxi",
-    description:
-      "Go from the EYC dock to turquoise water, soft sand and island time.",
-    detail:
-      "Enjoy direct access to Stocking Island beaches from the EYC dock by boat taxi, around five minutes away.",
+    title: "Marina & Dockage",
+    highlight: "Arrive by water",
+    description: "A working marina on the edge of Elizabeth Harbour.",
+    detail: "A working marina with dockage and waterfront services.",
   },
   {
     icon: "dining",
-    title: "An Easy Island Base",
-    highlight: "Stay, explore, unwind",
+    title: "Dining",
+    highlight: "Waterfront restaurant coming soon",
     description:
-      "Make the most of Great Exuma with a comfortable base between beach days and town adventures.",
-    detail:
-      "Return to the waterfront to slow down, recharge and plan your next Exuma experience.",
+      "A newly renovated restaurant and bar is expected in December 2026.",
+    detail: "Restaurant and bar expected to open in December 2026.",
+  },
+  {
+    icon: "compass",
+    title: "Exuma Experiences",
+    highlight: "Island life just beyond the dock",
+    description: "Explore Stocking Island and the wider Exumas.",
+    detail: "Set out from EYC for beaches, harbour life and island adventures.",
   },
 ] as const;
 
 const exploreCards = [
-  {
-    overline: "Your Base in Exuma",
-    title: "Stay at EYC",
-    text: "Wake up beside Elizabeth Harbour and make Exuma Yacht Club your comfortable home base in George Town.",
-    image: getPublicAssetPath("/images/stay-room.jpg"),
-    imageAlt: "Boutique hotel room with sea view at Exuma Yacht Club",
-    href: "/stay",
-    cta: "Explore Your Stay",
-  },
   {
     overline: "The Location",
     title: "George Town at Your Door",
@@ -90,7 +74,7 @@ export default async function HomePage() {
   return (
     <>
       {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative flex h-[100vh] items-center overflow-hidden bg-navy-950">
+      <section className="relative flex h-[72svh] min-h-[580px] max-h-[700px] items-center overflow-hidden bg-navy-950">
         <Image
           src={getPublicAssetPath("/images/hero.jpg")}
           alt="Aerial view of yachts and sailboats moored on turquoise water at Exuma Yacht Club"
@@ -116,20 +100,19 @@ export default async function HomePage() {
           className="absolute inset-0 bg-gradient-to-r from-navy-950/70 via-navy-950/35 to-transparent"
           aria-hidden="true"
         />
-        <Container className="relative w-full py-24 sm:py-32">
+        <Container className="relative w-full py-20 sm:py-24">
           <Reveal className="max-w-2xl drop-shadow-[0_2px_12px_rgba(0,0,0,0.3)]">
             <p className="overline-label !text-gold-400">
               GEORGE TOWN · GREAT EXUMA · THE BAHAMAS
             </p>
-            <h1 className="mt-5 max-w-2xl font-display text-2xl leading-[1.04] font-medium text-ivory-50 sm:text-4xl lg:text-6xl">
+            <h1 className="mt-5 max-w-2xl font-display text-xl leading-[1.04] font-medium text-ivory-50 sm:text-3xl lg:text-5xl">
               Exuma Yacht Club — More Than Just a Marina.
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-ivory-100/90 sm:text-lg">
-              Stay in the heart of George Town, with the waterfront at your
-              door and Stocking Island beaches just a five-minute boat taxi
-              away.
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-ivory-100/90 sm:text-lg">
+              Stay in the heart of George Town, with the waterfront at your door
+              and Stocking Island beaches just a five-minute boat taxi away.
             </p>
-            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/stay" variant="gold">
                 Plan Your Stay
               </ButtonLink>
@@ -137,7 +120,7 @@ export default async function HomePage() {
                 Explore Exuma
               </ButtonLink>
             </div>
-            <div className="mt-12 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory-100/75">
+            <div className="mt-9 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory-100/75">
               <AnchorMark className="h-4 w-4 text-gold-400" />
               <span>ELIZABETH HARBOUR · EXUMA, BAHAMAS</span>
             </div>
@@ -145,95 +128,105 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* ── The EYC Difference ──────────────────────────────── */}
+      {/* ── Main offerings ──────────────────────────────────── */}
       <section
-        aria-labelledby="difference-heading"
-        className="border-y border-sand-200 bg-ivory-100 py-20 lg:py-24"
+        aria-labelledby="offerings-heading"
+        className="border-b border-sand-200 bg-ivory-100 py-12 lg:py-16"
       >
         <Container>
-          <div className="max-w-4xl">
-            <p className="overline-label">The EYC Difference</p>
-            <h2
-              id="difference-heading"
-              className="mt-3 font-display text-3xl leading-tight text-navy-900 sm:text-4xl lg:text-5xl"
-            >
-              A Waterfront Stay in the Heart of Exuma
-            </h2>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-500 sm:text-lg">
-              Make EYC your home base for Great Exuma — close to town, steps
-              from the harbour and perfectly placed for a day on Stocking
-              Island.
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="overline-label">Make It Your Base</p>
+              <h2
+                id="offerings-heading"
+                className="mt-2 font-display text-3xl leading-tight text-navy-900 sm:text-4xl"
+              >
+                Everything starts at EYC
+              </h2>
+            </div>
+            <p className="max-w-md text-sm leading-relaxed text-ink-500">
+              Stay, shop and arrive by water in the heart of George Town.
             </p>
           </div>
-          <DifferenceCardGrid cards={differenceCards} />
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            {[
+              {
+                title: "BOOK A ROOM",
+                description:
+                  "Discover waterfront accommodation in the heart of George Town.",
+                cta: "EXPLORE ROOMS",
+                href: "/stay",
+                image: getPublicAssetPath("/images/stay-room.jpg"),
+                imageAlt: "Waterfront accommodation room at Exuma Yacht Club",
+              },
+              {
+                title: "ONLINE SHOP",
+                description:
+                  "Shop EYC apparel, accessories and island-inspired merchandise.",
+                cta: "SHOP NOW",
+                href: "/shop",
+                image: getPublicAssetPath("/images/Shop/hero1.jpg"),
+                imageAlt: "Exuma Yacht Club merchandise",
+              },
+              {
+                title: "MARINA & DOCKAGE",
+                description:
+                  "Discover the marina and waterfront services at Exuma Yacht Club.",
+                cta: "EXPLORE MARINA",
+                href: "/marina",
+                image: getPublicAssetPath("/images/Marina/marina-docks.jpg"),
+                imageAlt: "Boats moored at Exuma Yacht Club marina",
+              },
+            ].map((card) => (
+              <div key={card.title} className="h-full">
+                <Link
+                  href={card.href}
+                  className="group flex h-full transform-gpu flex-col overflow-hidden border border-sand-300 bg-white transition-[box-shadow,border-color,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:-translate-y-1 hover:border-gold-500 hover:shadow-[0_18px_35px_rgba(12,39,51,0.18)] motion-reduce:transform-none motion-reduce:transition-none"
+                >
+                  <div className="relative aspect-[4/3]">
+                    <Image
+                      src={card.image}
+                      alt={card.imageAlt}
+                      fill
+                      sizes="(min-width: 768px) 33vw, 100vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col p-5 sm:p-6">
+                    <h3 className="font-display text-xl text-navy-900">
+                      {card.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-500">
+                      {card.description}
+                    </p>
+                    <span className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-navy-900 transition-colors group-hover:text-gold-600">
+                      {card.cta}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              </div>
+            ))}
+          </div>
         </Container>
       </section>
 
-      {/* ── Your Stay at EYC ────────────────────────────────── */}
-      <section aria-labelledby="explore-heading" className="py-20 lg:py-28">
+      {/* ── EYC highlights ──────────────────────────────────── */}
+      <section
+        aria-labelledby="difference-heading"
+        className="border-b border-sand-200 bg-ivory-100 py-12 lg:py-14"
+      >
         <Container>
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <SectionHeading
-              overline="Your Stay at EYC"
-              title="A Better Base for Your Exuma Escape"
-              lede="Stay waterfront in the heart of George Town, then step out into the harbour, the town and the beaches of Stocking Island."
-            />
-            <Reveal delay={120}>
-              <ButtonLink
-                href="/stay"
-                variant="outline"
-                className="shrink-0"
-              >
-                Book Your Stay
-              </ButtonLink>
-            </Reveal>
+          <div className="max-w-3xl">
+            <p className="overline-label">The EYC Difference</p>
+            <h2
+              id="difference-heading"
+              className="mt-2 font-display text-2xl leading-tight text-navy-900 sm:text-3xl"
+            >
+              A waterfront base for your Exuma days
+            </h2>
           </div>
-
-          <h2 id="explore-heading" className="sr-only">
-            Explore Exuma Yacht Club
-          </h2>
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {exploreCards.map((card, i) => (
-              <Reveal key={card.title} delay={(i % 3) * 80}>
-                <article className="flex h-full flex-col border border-sand-300 bg-white transition-[box-shadow,border-color] duration-300 hover:border-gold-500 hover:shadow-lg">
-                  <Link href={card.href} className="group block">
-                    <div className="relative aspect-[4/3] border-b border-sand-200">
-                      <Image
-                        src={card.image}
-                        alt={card.imageAlt}
-                        fill
-                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                        className="object-cover transition-none"
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col p-6">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-600">
-                        {card.overline}
-                      </p>
-                      <h3 className="mt-2 font-display text-xl text-navy-900">
-                        {card.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-ink-500">
-                        {card.text}
-                      </p>
-                    </div>
-                  </Link>
-                  <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 px-6 pb-6">
-                    <Link
-                      href={card.href}
-                      className="group inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-navy-900 transition-colors hover:text-gold-600"
-                    >
-                      {card.cta}
-                      <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </div>
-                </article>
-              </Reveal>
-            ))}
-          </div>
+          <DifferenceCardGrid cards={differenceCards} layout="compact" />
         </Container>
       </section>
 
@@ -285,6 +278,73 @@ export default async function HomePage() {
                 </div>
               )}
             </div>
+          </div>
+        </Container>
+      </section>
+
+      {/* ── Exuma experiences ──────────────────────────────── */}
+      <section aria-labelledby="explore-heading" className="py-16 lg:py-20">
+        <Container>
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <SectionHeading
+              overline="Explore Exuma"
+              title="Step beyond the waterfront"
+              lede="Make the most of George Town and the beaches of Stocking Island from your EYC base."
+            />
+            <Reveal delay={120}>
+              <ButtonLink
+                href="/attractions"
+                variant="outline"
+                className="shrink-0"
+              >
+                Explore Exuma
+              </ButtonLink>
+            </Reveal>
+          </div>
+
+          <h2 id="explore-heading" className="sr-only">
+            Explore Exuma Yacht Club
+          </h2>
+          <div className="mt-10 grid gap-6 sm:grid-cols-2">
+            {exploreCards.map((card, i) => (
+              <Reveal key={card.title} delay={i * 80}>
+                <article className="flex h-full flex-col border border-sand-300 bg-white">
+                  <Link href={card.href} className="group block">
+                    <div className="relative aspect-[4/3] border-b border-sand-200">
+                      <Image
+                        src={card.image}
+                        alt={card.imageAlt}
+                        fill
+                        sizes="(min-width: 640px) 50vw, 100vw"
+                        className="object-cover transition-none"
+                      />
+                    </div>
+                    <div className="p-6">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-600">
+                        {card.overline}
+                      </p>
+                      <h3 className="mt-2 font-display text-xl text-navy-900">
+                        {card.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-500">
+                        {card.text}
+                      </p>
+                    </div>
+                  </Link>
+                  <div className="mt-auto px-6 pb-6">
+                    <Link
+                      href={card.href}
+                      className="group inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-navy-900 transition-colors hover:text-gold-600"
+                    >
+                      <span className="underline decoration-transparent decoration-1 underline-offset-4 transition-[decoration-color,color] group-hover:decoration-gold-600">
+                        {card.cta}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </article>
+              </Reveal>
+            ))}
           </div>
         </Container>
       </section>

@@ -226,6 +226,7 @@ export async function POST(req: Request) {
           currency: "USD",
           customer: { name: customerName, email, phone: phone || null },
           fulfillment,
+          shippingFeeCents,
         });
     // Retry a few times in the unlikely event of an order-number collision.
     let orderNumber = "";
@@ -252,8 +253,10 @@ export async function POST(req: Request) {
             customerAccessTokenHash: hashOrderAccessToken(accessToken),
           });
         orderPersisted = true;
-        await notifyNewOrder(created);
-        await sendOrderConfirmationToCustomer(created);
+        if (created.paymentStatus === "paid") {
+          await notifyNewOrder(created);
+          await sendOrderConfirmationToCustomer(created);
+        }
         const response = NextResponse.json({
           ok: true,
           orderNumber,

@@ -20,6 +20,7 @@ import {
 } from "@/lib/order-email-templates";
 import {
   sendOrderCancellationToCustomer,
+  sendOrderConfirmationToCustomer,
   sendOrderStatusUpdateToCustomer,
 } from "@/lib/notifications";
 
@@ -179,6 +180,17 @@ export async function updateOrderStatus(
     );
   }
   revalidatePath("/admin/orders");
+}
+
+export async function resendOrderConfirmationAction(id: number): Promise<void> {
+  await assertAdmin();
+  const order = await db.getOrderById(id);
+  if (!order || order.paymentStatus !== "paid") redirect(`/admin/orders/${id}?error=confirmation-unavailable`);
+  const allowed = await db.rateLimit(`order-confirmation-resend:${id}`, 3, 60 * 60 * 1000);
+  if (!allowed) redirect(`/admin/orders/${id}?error=confirmation-rate-limit`);
+  await sendOrderConfirmationToCustomer(order);
+  revalidatePath(`/admin/orders/${id}`);
+  redirect(`/admin/orders/${id}?notice=confirmation-sent`);
 }
 
 export async function updateOrderDetailsAction(

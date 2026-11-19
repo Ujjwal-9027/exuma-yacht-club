@@ -329,6 +329,96 @@ export const db = {
   async setOrderStatus(id: number, status: string, fields: Partial<Order> = {}) {
     await (await collection<Order>("orders")).updateOne({ id }, { $set: { status, fulfillmentStatus: status, ...fields, updatedAt: new Date() } });
   },
+  async markOrderPaid(orderNumber: string, fields: {
+    paymentReference: string;
+    amountPaidCents: number;
+    paymentDate: Date;
+  }): Promise<Order | null> {
+    const result = await (await collection<Order>("orders")).findOneAndUpdate(
+      { orderNumber },
+      { $set: {
+        paymentStatus: "paid",
+        paymentMethod: "stripe",
+        paymentReference: fields.paymentReference,
+        amountPaidCents: fields.amountPaidCents,
+        outstandingBalanceCents: 0,
+        paymentDate: fields.paymentDate,
+        updatedAt: new Date(),
+      } },
+      { returnDocument: "after" },
+    );
+    return result;
+  },
+  async markOrderPaymentFailed(orderNumber: string, fields: {
+    paymentReference?: string;
+  } = {}): Promise<Order | null> {
+    const result = await (await collection<Order>("orders")).findOneAndUpdate(
+      { orderNumber },
+      { $set: {
+        paymentStatus: "failed",
+        ...(fields.paymentReference ? { paymentReference: fields.paymentReference } : {}),
+        updatedAt: new Date(),
+      } },
+      { returnDocument: "after" },
+    );
+    return result;
+  },
+  async claimCustomerConfirmation(orderNumber: string): Promise<boolean> {
+    const now = new Date();
+    const staleLease = new Date(now.getTime() - 10 * 60 * 1000);
+    const result = await (await collection<Order>("orders")).updateOne(
+      {
+        orderNumber,
+        customerConfirmationEmailSentAt: { $exists: false },
+        $or: [
+          { customerConfirmationEmailClaimedAt: { $exists: false } },
+          { customerConfirmationEmailClaimedAt: { $lt: staleLease } },
+        ],
+      },
+      { $set: { customerConfirmationEmailClaimedAt: now, updatedAt: now } },
+    );
+    return result.modifiedCount === 1;
+  },
+  async completeCustomerConfirmation(orderNumber: string): Promise<void> {
+    await (await collection<Order>("orders")).updateOne(
+      { orderNumber },
+      { $set: { customerConfirmationEmailSentAt: new Date(), updatedAt: new Date() }, $unset: { customerConfirmationEmailClaimedAt: "" } },
+    );
+  },
+  async releaseCustomerConfirmation(orderNumber: string): Promise<void> {
+    await (await collection<Order>("orders")).updateOne(
+      { orderNumber },
+      { $unset: { customerConfirmationEmailClaimedAt: "" }, $set: { updatedAt: new Date() } },
+    );
+  },
+  async claimAdminNotification(orderNumber: string): Promise<boolean> {
+    const now = new Date();
+    const staleLease = new Date(now.getTime() - 10 * 60 * 1000);
+    const result = await (await collection<Order>("orders")).updateOne(
+      {
+        orderNumber,
+        adminNotificationEmailSentAt: { $exists: false },
+        $or: [
+          { adminNotificationEmailClaimedAt: { $exists: false } },
+          { adminNotificationEmailClaimedAt: { $lt: staleLease } },
+        ],
+      },
+      { $set: { adminNotificationEmailClaimedAt: now, updatedAt: now } },
+    );
+    return result.modifiedCount === 1;
+  },
+  async completeAdminNotification(orderNumber: string): Promise<void> {
+    await (await collection<Order>("orders")).updateOne(
+      { orderNumber },
+      { $set: { adminNotificationEmailSentAt: new Date(), updatedAt: new Date() }, $unset: { adminNotificationEmailClaimedAt: "" } },
+    );
+  },
+  async releaseAdminNotification(orderNumber: string): Promise<void> {
+    await (await collection<Order>("orders")).updateOne(
+      { orderNumber },
+      { $unset: { adminNotificationEmailClaimedAt: "" }, $set: { updatedAt: new Date() } },
+    );
+  },
   async getSiteSettings(): Promise<SiteSettings | null> {
     return collection<SiteSettings>("settings").then((c) => c.findOne({ id: "site" }));
   },

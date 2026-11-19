@@ -46,7 +46,7 @@ export async function notifyNewInquiry(inquiry: Inquiry): Promise<void> {
   });
 }
 
-export async function notifyNewOrder(order: Order): Promise<void> {
+export async function notifyNewOrder(order: Order): Promise<boolean> {
   const settings = await getManagedSiteSettings();
   const paymentStatus = order.paymentStatus.toLowerCase();
   const paymentLabel = paymentStatus === "paid"
@@ -63,14 +63,17 @@ export async function notifyNewOrder(order: Order): Promise<void> {
         `<li style="font-size:13px;margin-bottom:6px">${escapeHtml(i.name)}${i.size ? ` · ${escapeHtml(i.size)}` : ""}${i.color ? ` · ${escapeHtml(i.color)}` : ""} × ${i.qty} — <strong>${formatMoney(i.priceCents * i.qty, order.currency)}</strong></li>`,
     )
     .join("");
+  const appUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const html = `
-    <div style="font-family:system-ui,sans-serif;max-width:560px">
-      <h2 style="color:#0c2733;margin:0 0 12px">New order ${escapeHtml(order.orderNumber)}</h2>
-      <table style="border-collapse:collapse">
+    <div style="font-family:system-ui,sans-serif;max-width:680px;color:#0D2935">
+      <h2 style="color:#0c2733;margin:0 0 12px">New Shop Order ${escapeHtml(order.orderNumber)} — Exuma Yacht Club</h2>
+      <p style="font-size:13px"><a href="${escapeHtml(`${appUrl}/admin/orders/${order.id}`)}">View in order dashboard</a></p>
+      <table style="border-collapse:collapse;width:100%">
         ${row("Customer", order.customerName)}
         ${row("Email", order.email)}
         ${row("Phone", order.phone)}
         ${row("Payment", paymentLabel)}
+        ${row("Payment reference", order.paymentReference)}
         ${row("Delivery", order.fulfillment === "ship" ? `${order.deliverySpeed === "priority" ? "Priority" : "Standard"} delivery to ${order.shippingAddress?.city ?? "address"} (${formatMoney(order.shippingFeeCents ?? 0, order.currency)})` : "Collect at the dock")}
         ${row("Shipping address", order.shippingAddress ? [
           order.shippingAddress.addressLine1,
@@ -83,19 +86,19 @@ export async function notifyNewOrder(order: Order): Promise<void> {
       <ul style="padding-left:18px;margin:12px 0">${items}</ul>
       <p style="font-size:14px"><strong>${totalLabel}: ${formatMoney(order.totalCents, order.currency)}</strong></p>
     </div>`;
-  await sendNotification({
+  return sendNotification({
     to: settings.orderNotificationEmail ?? "",
-    subject: `New order ${order.orderNumber} — ${formatMoney(order.totalCents, order.currency)}`,
+    subject: `New Shop Order ${order.orderNumber} — Exuma Yacht Club`,
     html,
     replyTo: order.email,
   });
 }
 
 /** Branded customer confirmation email, sent after the order is persisted. */
-export async function sendOrderConfirmationToCustomer(order: Order): Promise<void> {
+export async function sendOrderConfirmationToCustomer(order: Order): Promise<boolean> {
   const settings = await getManagedSiteSettings();
   const email = buildTransactionalOrderEmail(order, "pending", settings.orderStatusEmailTemplates);
-  await sendCustomerEmail({ to: order.email, subject: email.subject, html: email.html, text: email.text });
+  return sendCustomerEmail({ to: order.email, subject: email.subject, html: email.html, text: email.text });
 }
 
 export async function sendOrderCancellationToCustomer(order: Order, reason: string): Promise<void> {

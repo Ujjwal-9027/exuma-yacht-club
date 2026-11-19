@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import { updateOrderDetailsAction } from "@/app/admin/actions";
+import {
+  resendOrderConfirmationAction,
+  updateOrderDetailsAction,
+} from "@/app/admin/actions";
 import { db } from "@/db";
 import { formatDate, formatMoney } from "@/lib/format";
 
@@ -43,7 +46,10 @@ export default async function AdminOrderDetailPage({
         </Link>
       </div>
       {query.error === "cancel-reason" && (
-        <p role="alert" className="mb-6 border border-[#e3c2bb] bg-[#fbf1ef] p-4 text-sm text-[#8f3526]">
+        <p
+          role="alert"
+          className="mb-6 border border-[#e3c2bb] bg-[#fbf1ef] p-4 text-sm text-[#8f3526]"
+        >
           Enter a cancellation reason before cancelling this order.
         </p>
       )}
@@ -192,6 +198,24 @@ export default async function AdminOrderDetailPage({
               address and selected delivery speed.
             </p>
           </section>
+          {order.paymentStatus === "paid" && (
+            <section className="border border-sand-300 bg-white p-6">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-600">
+                Confirmation email
+              </h2>
+              <form
+                action={resendOrderConfirmationAction.bind(null, order.id)}
+                className="mt-4"
+              >
+                <button
+                  type="submit"
+                  className="w-full border border-navy-900 bg-white px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-navy-900 hover:bg-navy-900 hover:text-ivory-50"
+                >
+                  Resend confirmation
+                </button>
+              </form>
+            </section>
+          )}
         </aside>
       </div>
     </AdminShell>

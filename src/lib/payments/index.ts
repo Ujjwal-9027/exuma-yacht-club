@@ -17,6 +17,7 @@ export type CheckoutInput = {
   currency: string;
   customer: { name: string; email: string; phone: string | null };
   fulfillment: "pickup" | "ship";
+  shippingFeeCents: number;
 };
 
 export type CheckoutResult = {
@@ -42,26 +43,59 @@ const manualProvider: PaymentProvider = {
   },
 };
 
-/* ── Stub: Stripe (enable after client confirms + supplies keys) ────────
+import Stripe from "stripe";
+
 const stripeProvider: PaymentProvider = {
   id: "stripe",
   label: "Stripe Checkout",
   async createCheckout(input) {
-    // 1. npm install stripe (server-side only — never expose the secret key)
-    // 2. Create a Checkout Session with line items from `input`
-    // 3. Return { paymentMethod: "stripe", paymentStatus: "pending",
-    //              redirectUrl: session.url }
-    // 4. Add /api/payments/stripe/webhook to mark orders paid
-    //    (verify with the webhook signing secret)
-    throw new Error("Stripe provider not implemented yet — see README.");
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    if (!secretKey) throw new Error("Stripe is not configured on the server.");
+    const appUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+    const stripe = new Stripe(secretKey);
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: input.customer.email,
+      client_reference_id: input.orderNumber,
+      metadata: {
+        orderNumber: input.orderNumber,
+        customerName: input.customer.name,
+      },
+      line_items: [
+        ...input.items.map((item) => ({
+          quantity: item.qty,
+          price_data: {
+            currency: input.currency.toLowerCase(),
+            unit_amount: item.priceCents,
+            product_data: {
+              name: item.name,
+              description: [item.size, item.color].filter(Boolean).join(" · ") || undefined,
+            },
+          },
+        })),
+        ...(input.fulfillment === "ship" && input.shippingFeeCents > 0
+          ? [{
+              quantity: 1,
+              price_data: {
+                currency: input.currency.toLowerCase(),
+                unit_amount: input.shippingFeeCents,
+                product_data: { name: "Shipping" },
+              },
+            }]
+          : []),
+      ],
+      success_url: `${appUrl}/order/${encodeURIComponent(input.orderNumber)}?payment=success`,
+      cancel_url: `${appUrl}/checkout?payment=cancelled`,
+    });
+    if (!session.url) throw new Error("Stripe did not return a Checkout URL.");
+    return { paymentMethod: "stripe", paymentStatus: "pending", redirectUrl: session.url };
   },
 };
-───────────────────────────────────────────────────────────────────────── */
 
 export function getPaymentProvider(): PaymentProvider {
   const id = process.env.PAYMENT_PROVIDER ?? "manual";
   switch (id) {
-    // case "stripe": return stripeProvider;
+    case "stripe": return stripeProvider;
     case "manual":
     default:
       return manualProvider;

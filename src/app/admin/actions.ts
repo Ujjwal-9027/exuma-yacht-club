@@ -173,7 +173,16 @@ export async function updateOrderStatus(
     redirect(`/admin/orders/${id}?error=cancel-reason`);
   }
   await db.setOrderStatus(id, status);
-  if (existing.status !== status) {
+  const previousStatus = existing.fulfillmentStatus ?? existing.status;
+  if (previousStatus !== status) {
+    await db.addOrderActivity({
+      id: randomUUID(),
+      orderId: id,
+      orderNumber: existing.orderNumber,
+      kind: "fulfillment_updated",
+      description: `Fulfillment status changed from ${previousStatus} to ${status}.`,
+      actor: "Admin",
+    });
     await sendOrderStatusUpdateToCustomer(
       { ...existing, status, fulfillmentStatus: status },
       status,
@@ -186,9 +195,30 @@ export async function resendOrderConfirmationAction(id: number): Promise<void> {
   await assertAdmin();
   const order = await db.getOrderById(id);
   if (!order || order.paymentStatus !== "paid") redirect(`/admin/orders/${id}?error=confirmation-unavailable`);
+  const rapidSendAllowed = await db.rateLimit(
+    `order-confirmation-resend-rapid:${id}`,
+    1,
+    60 * 1000,
+  );
+  if (!rapidSendAllowed) redirect(`/admin/orders/${id}?error=confirmation-rate-limit`);
   const allowed = await db.rateLimit(`order-confirmation-resend:${id}`, 3, 60 * 60 * 1000);
   if (!allowed) redirect(`/admin/orders/${id}?error=confirmation-rate-limit`);
-  await sendOrderConfirmationToCustomer(order);
+  const sent = await sendOrderConfirmationToCustomer(order);
+  await db.addOrderActivity({
+    id: randomUUID(),
+    orderId: id,
+    orderNumber: order.orderNumber,
+    kind: sent ? "confirmation_email_sent" : "confirmation_email_failed",
+    description: sent
+      ? "Order confirmation email sent."
+      : "Order confirmation email could not be sent.",
+    actor: "Admin",
+  });
+  if (!sent) {
+    revalidatePath(`/admin/orders/${id}`);
+    redirect(`/admin/orders/${id}?error=confirmation-failed`);
+  }
+  await db.completeCustomerConfirmation(order.orderNumber);
   revalidatePath(`/admin/orders/${id}`);
   redirect(`/admin/orders/${id}?notice=confirmation-sent`);
 }
@@ -208,11 +238,73 @@ export async function updateOrderDetailsAction(
   if (status === "cancelled" && !cancellationReason) {
     redirect(`/admin/orders/${id}?error=cancel-reason`);
   }
+  const carrierShipping =
+    existing.fulfillment === "ship" && existing.shippingMethodId !== "miami_local";
+  const shippingCarrier = carrierShipping
+    ? String(formData.get("shippingCarrier") ?? "").trim().slice(0, 120) || null
+    : (existing.shippingCarrier ?? null);
+  const trackingNumber = carrierShipping
+    ? String(formData.get("trackingNumber") ?? "").trim().slice(0, 160) || null
+    : (existing.trackingNumber ?? null);
+  const trackingUrlInput = carrierShipping
+    ? String(formData.get("trackingUrl") ?? "").trim()
+    : "";
+  let trackingUrl: string | null = carrierShipping
+    ? null
+    : (existing.trackingUrl ?? null);
+  if (trackingUrlInput) {
+    const parsedTrackingUrl = z
+      .string()
+      .url()
+      .max(2048)
+      .safeParse(trackingUrlInput);
+    if (
+      !parsedTrackingUrl.success ||
+      !["http:", "https:"].includes(new URL(trackingUrlInput).protocol)
+    ) {
+      redirect(`/admin/orders/${id}?error=tracking-url`);
+    }
+    trackingUrl = parsedTrackingUrl.data;
+  }
+  const previousStatus = existing.fulfillmentStatus ?? existing.status;
+  const statusChanged = previousStatus !== status;
+  const cancellationReasonChanged =
+    (existing.cancellationReason ?? null) !==
+    (status === "cancelled" ? cancellationReason : null);
+  const trackingChanged =
+    (existing.shippingCarrier ?? null) !== shippingCarrier ||
+    (existing.trackingNumber ?? null) !== trackingNumber ||
+    (existing.trackingUrl ?? null) !== trackingUrl;
   await db.setOrderStatus(id, status, {
-    shippingCarrier: String(formData.get("shippingCarrier") ?? "").trim().slice(0, 120) || null,
-    trackingNumber: String(formData.get("trackingNumber") ?? "").trim().slice(0, 160) || null,
+    shippingCarrier,
+    trackingNumber,
+    trackingUrl,
     cancellationReason: status === "cancelled" ? cancellationReason : null,
   });
+  if (statusChanged || cancellationReasonChanged) {
+    await db.addOrderActivity({
+      id: randomUUID(),
+      orderId: id,
+      orderNumber: existing.orderNumber,
+      kind: "fulfillment_updated",
+      description: statusChanged
+        ? status === "cancelled"
+          ? "Order cancelled."
+          : `Fulfillment status changed from ${previousStatus} to ${status}.`
+        : "Cancellation reason updated.",
+      actor: "Admin",
+    });
+  }
+  if (trackingChanged) {
+    await db.addOrderActivity({
+      id: randomUUID(),
+      orderId: id,
+      orderNumber: existing.orderNumber,
+      kind: "tracking_updated",
+      description: "Shipping carrier or tracking details updated.",
+      actor: "Admin",
+    });
+  }
   if (status === "cancelled" && existing.status !== "cancelled") {
     await sendOrderCancellationToCustomer({
       ...existing,
@@ -228,7 +320,7 @@ export async function updateOrderDetailsAction(
   }
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);
-  redirect(`/admin/orders/${id}`);
+  redirect(`/admin/orders/${id}?notice=fulfilment-saved`);
 }
 
 function listValues(value: FormDataEntryValue | null): string[] {
@@ -455,6 +547,56 @@ export async function saveSiteSettingsAction(
     homeHeroTitle: current?.homeHeroTitle ?? "Exuma Yacht Club — More Than Just a Marina.",
     homeHeroLede: current?.homeHeroLede ?? "Stay in the heart of George Town, with the waterfront at your door and Stocking Island beaches just a five-minute boat taxi away.",
     orderStatusEmailTemplates,
+    shipping: {
+      methods: [
+        {
+          id: "usps_ground" as const,
+          name: String(formData.get("shippingGroundName") ?? "USPS Ground").trim().slice(0, 120),
+          enabled: formData.get("shippingGroundEnabled") === "on",
+          feeCents: Math.max(0, Math.round(Number(formData.get("shippingGroundFee") ?? 8) * 100)),
+          estimatedDelivery: String(formData.get("shippingGroundTime") ?? "3–5 business days").trim().slice(0, 120),
+        },
+        {
+          id: "usps_priority" as const,
+          name: String(formData.get("shippingPriorityName") ?? "USPS Priority").trim().slice(0, 120),
+          enabled: formData.get("shippingPriorityEnabled") === "on",
+          feeCents: Math.max(0, Math.round(Number(formData.get("shippingPriorityFee") ?? 12) * 100)),
+          estimatedDelivery: String(formData.get("shippingPriorityTime") ?? "3 business days").trim().slice(0, 120),
+        },
+        {
+          id: "miami_local" as const,
+          name: "Miami Beach Delivery",
+          enabled: formData.get("localDeliveryEnabled") === "on",
+          feeCents: 0,
+          estimatedDelivery: String(formData.get("localDeliveryTime") ?? "1–2 days").trim().slice(0, 120),
+        },
+        {
+          id: "store_pickup" as const,
+          name: "Store Pickup",
+          enabled: formData.get("pickupEnabled") === "on",
+          feeCents: 0,
+          estimatedDelivery: String(formData.get("pickupEstimatedTime") ?? "Ready for collection").trim().slice(0, 120),
+        },
+        {
+          id: "first_class_international" as const,
+          name: String(formData.get("shippingInternationalName") ?? "First Class International").trim().slice(0, 120),
+          enabled: formData.get("shippingInternationalEnabled") === "on",
+          feeCents: Math.max(0, Math.round(Number(formData.get("shippingInternationalFee") ?? 20) * 100)),
+          estimatedDelivery: String(formData.get("shippingInternationalTime") ?? "1–4 weeks").trim().slice(0, 120),
+        },
+      ],
+      usGroundFreeThresholdCents: Math.max(0, Math.round(Number(formData.get("freeShippingThreshold") ?? 150) * 100)),
+      domesticRegionCodes: String(formData.get("domesticRegionCodes") ?? "").split(/[\n,\s]+/).map((value) => value.trim().toUpperCase()).filter(Boolean),
+      restrictedCountries: String(formData.get("restrictedCountries") ?? "").split(/[\n,\s]+/).map((value) => value.trim().toUpperCase()).filter(Boolean),
+      localDeliveryEnabled: formData.get("localDeliveryEnabled") === "on",
+      pickupEnabled: formData.get("pickupEnabled") === "on",
+      pickupAddress: String(formData.get("pickupAddress") ?? "").trim().slice(0, 240),
+      pickupInstructions: String(formData.get("pickupInstructions") ?? "").trim().slice(0, 1000),
+      pickupEstimatedTime: String(formData.get("pickupEstimatedTime") ?? "").trim().slice(0, 120),
+      taxEnabled: formData.get("taxEnabled") === "on",
+      taxCents: Math.max(0, Math.round(Number(formData.get("taxFee") ?? 0) * 100)),
+      additionalFeeCents: Math.max(0, Math.round(Number(formData.get("additionalFee") ?? 0) * 100)),
+    },
     ...(current?.adminPasswordHash ? { adminPasswordHash: current.adminPasswordHash } : {}),
   };
   if (!input.businessName || !input.seoTitle) return { error: "Business name and SEO title are required." };
@@ -492,41 +634,4 @@ export async function saveSiteSettingsAction(
   revalidatePath("/stay");
   revalidatePath("/marina");
   redirect("/admin/settings?saved=1");
-}
-
-export async function saveContentAction(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  await assertAdmin();
-  const current = await db.getSiteSettings();
-  const input = {
-    businessName: current?.businessName ?? "Exuma Yacht Club Resort and Marina",
-    contactEmail: current?.contactEmail ?? "",
-    addressStreet: current?.addressStreet ?? "",
-    addressLocality: current?.addressLocality ?? "",
-    addressCountry: current?.addressCountry ?? "",
-    addressPoBox: current?.addressPoBox ?? "",
-    marinaPhone: current?.marinaPhone ?? "",
-    whatsappLabel: current?.whatsappLabel ?? "",
-    vhfChannel: current?.vhfChannel ?? "",
-    googleMapsUrl: current?.googleMapsUrl ?? "",
-    socialFacebook: current?.socialFacebook ?? "",
-    socialInstagram: current?.socialInstagram ?? "",
-    inquiryNotificationEmail: current?.inquiryNotificationEmail ?? "",
-    orderNotificationEmail: current?.orderNotificationEmail ?? "",
-    resnexusBookingUrl: current?.resnexusBookingUrl ?? "",
-    dockwaUrl: current?.dockwaUrl ?? "",
-    whatsappNumber: current?.whatsappNumber ?? "",
-    seoTitle: current?.seoTitle ?? "Exuma Yacht Club & Marina",
-    seoDescription: current?.seoDescription ?? "A marina and resort on Elizabeth Harbour in George Town, Great Exuma — dockage, island stays and waterfront dining.",
-    homeHeroTitle: String(formData.get("homeHeroTitle") ?? "").trim().slice(0, 160),
-    homeHeroLede: String(formData.get("homeHeroLede") ?? "").trim().slice(0, 320),
-    orderStatusEmailTemplates: current?.orderStatusEmailTemplates ?? {},
-    ...(current?.adminPasswordHash ? { adminPasswordHash: current.adminPasswordHash } : {}),
-  };
-  if (!input.homeHeroTitle || !input.homeHeroLede) return { error: "Homepage heading and description are required." };
-  await db.setSiteSettings(input);
-  revalidatePath("/");
-  redirect("/admin/content?saved=1");
 }

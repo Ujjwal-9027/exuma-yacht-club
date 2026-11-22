@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { Loader2, Save } from "lucide-react";
 import { saveSiteSettingsAction, type ActionState } from "@/app/admin/actions";
+import type { ShippingSettings } from "@/db/schema";
 
 const initialState: ActionState = { error: null };
 
@@ -29,8 +30,12 @@ export function SettingsForm({
     whatsappNumber: string;
     seoTitle: string;
     seoDescription: string;
+    shipping: ShippingSettings;
   };
 }) {
+  const shipping = values.shipping;
+  const method = (id: ShippingSettings["methods"][number]["id"]) =>
+    shipping.methods.find((item) => item.id === id);
   const [state, formAction, pending] = useActionState(
     saveSiteSettingsAction,
     initialState,
@@ -280,6 +285,80 @@ export function SettingsForm({
             defaultValue={values.seoDescription}
             className="field resize-y"
           />
+        </div>
+        <div className="sm:col-span-2 border-t border-sand-200 pt-5">
+          <h2 className="font-display text-2xl text-navy-900">Shipping, Delivery &amp; Fulfillment</h2>
+          <p className="mt-1.5 text-xs text-ink-400">Rates and fulfillment settings are persisted and applied on the server.</p>
+        </div>
+        <div>
+          <label htmlFor="shippingGroundFee" className="field-label">USPS Ground fee (USD)</label>
+          <input id="shippingGroundFee" name="shippingGroundFee" type="number" min="0" step="0.01" defaultValue={(method("usps_ground")?.feeCents ?? 800) / 100} className="field" />
+          <label className="mt-2 block text-xs"><input type="checkbox" name="shippingGroundEnabled" defaultChecked={method("usps_ground")?.enabled} /> Enable USPS Ground</label>
+        </div>
+        <div>
+          <label htmlFor="shippingPriorityFee" className="field-label">USPS Priority fee (USD)</label>
+          <input id="shippingPriorityFee" name="shippingPriorityFee" type="number" min="0" step="0.01" defaultValue={(method("usps_priority")?.feeCents ?? 1200) / 100} className="field" />
+          <label className="mt-2 block text-xs"><input type="checkbox" name="shippingPriorityEnabled" defaultChecked={method("usps_priority")?.enabled} /> Enable USPS Priority</label>
+        </div>
+        <div>
+          <label htmlFor="freeShippingThreshold" className="field-label">Free Ground threshold (USD)</label>
+          <input id="freeShippingThreshold" name="freeShippingThreshold" type="number" min="0" step="0.01" defaultValue={shipping.usGroundFreeThresholdCents / 100} className="field" />
+        </div>
+        <div>
+          <label htmlFor="shippingInternationalFee" className="field-label">International fee (USD)</label>
+          <input id="shippingInternationalFee" name="shippingInternationalFee" type="number" min="0" step="0.01" defaultValue={(method("first_class_international")?.feeCents ?? 2000) / 100} className="field" />
+          <label className="mt-2 block text-xs"><input type="checkbox" name="shippingInternationalEnabled" defaultChecked={method("first_class_international")?.enabled} /> Enable international shipping</label>
+        </div>
+        <div>
+          <label className="field-label">Local delivery</label>
+          <p className="text-sm text-ink-500">Complimentary delivery is available only within the configured local radius.</p>
+          <label className="mt-2 block text-xs"><input type="checkbox" name="localDeliveryEnabled" defaultChecked={shipping.localDeliveryEnabled} /> Enable free local delivery</label>
+        </div>
+        <div>
+          <label htmlFor="pickupAddress" className="field-label">Pickup address</label>
+          <input id="pickupAddress" name="pickupAddress" defaultValue={shipping.pickupAddress} className="field" />
+          <label className="mt-2 block text-xs"><input type="checkbox" name="pickupEnabled" defaultChecked={shipping.pickupEnabled} /> Enable store pickup</label>
+        </div>
+        <div>
+          <label htmlFor="pickupInstructions" className="field-label">Pickup instructions</label>
+          <textarea id="pickupInstructions" name="pickupInstructions" rows={3} defaultValue={shipping.pickupInstructions} className="field resize-y" />
+        </div>
+        <div>
+          <label htmlFor="pickupEstimatedTime" className="field-label">Estimated pickup time</label>
+          <input id="pickupEstimatedTime" name="pickupEstimatedTime" defaultValue={shipping.pickupEstimatedTime} className="field" />
+        </div>
+        <div>
+          <label htmlFor="domesticRegionCodes" className="field-label">Domestic region codes</label>
+          <textarea id="domesticRegionCodes" name="domesticRegionCodes" rows={3} defaultValue={shipping.domesticRegionCodes.join(", ")} className="field resize-y" />
+        </div>
+        <div>
+          <label htmlFor="restrictedCountries" className="field-label">Restricted country codes</label>
+          <textarea id="restrictedCountries" name="restrictedCountries" rows={3} defaultValue={shipping.restrictedCountries.join(", ")} className="field resize-y" />
+        </div>
+        <div>
+          <label htmlFor="localDeliveryTime" className="field-label">Local delivery estimate</label>
+          <input id="localDeliveryTime" name="localDeliveryTime" defaultValue={method("miami_local")?.estimatedDelivery} className="field" />
+        </div>
+        <div>
+          <label htmlFor="shippingGroundTime" className="field-label">USPS Ground estimate</label>
+          <input id="shippingGroundTime" name="shippingGroundTime" defaultValue={method("usps_ground")?.estimatedDelivery} className="field" />
+        </div>
+        <div>
+          <label htmlFor="shippingPriorityTime" className="field-label">USPS Priority estimate</label>
+          <input id="shippingPriorityTime" name="shippingPriorityTime" defaultValue={method("usps_priority")?.estimatedDelivery} className="field" />
+        </div>
+        <div>
+          <label htmlFor="shippingInternationalTime" className="field-label">International estimate</label>
+          <input id="shippingInternationalTime" name="shippingInternationalTime" defaultValue={method("first_class_international")?.estimatedDelivery} className="field" />
+        </div>
+        <div>
+          <label htmlFor="taxFee" className="field-label">Tax amount (USD, future use)</label>
+          <input id="taxFee" name="taxFee" type="number" min="0" step="0.01" defaultValue={shipping.taxCents / 100} className="field" />
+          <label className="mt-2 block text-xs"><input type="checkbox" name="taxEnabled" defaultChecked={shipping.taxEnabled} /> Enable tax</label>
+        </div>
+        <div>
+          <label htmlFor="additionalFee" className="field-label">Additional fee (USD)</label>
+          <input id="additionalFee" name="additionalFee" type="number" min="0" step="0.01" defaultValue={shipping.additionalFeeCents / 100} className="field" />
         </div>
       </div>
       {state.error && (

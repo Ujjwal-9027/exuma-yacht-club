@@ -3,9 +3,13 @@ import { db } from "@/db";
 import type { OrderItem, ShippingAddress } from "@/db/schema";
 import { EMAIL_RE, clean, clientKey, rateLimitDb } from "@/lib/server-utils";
 import { getPaymentProvider } from "@/lib/payments";
-import { getShippingFeeCents, type DeliverySpeed } from "@/lib/shipping";
+import {
+  calculateShippingQuote,
+  isCompleteShippingAddress,
+  normalizeCountry,
+} from "@/lib/shipping";
 import { notifyNewOrder, sendOrderConfirmationToCustomer } from "@/lib/notifications";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { findProductVariant, getCurrentPriceCents } from "@/lib/product-utils";
 import {
   createOrderAccessToken,
@@ -52,7 +56,7 @@ export async function POST(req: Request) {
           shippingAddress?: unknown;
           items?: unknown;
           companyWebsite?: unknown;
-          deliverySpeed?: unknown;
+          shippingMethodId?: unknown;
           demoPayment?: unknown;
           demoPaymentMethod?: unknown;
         }
@@ -65,9 +69,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, orderNumber: "EYC-IGNORED" });
     }
 
-    if (body.demoPayment === true && process.env.NODE_ENV === "production") {
+    if (
+      body.demoPayment === true &&
+      (process.env.NODE_ENV === "production" ||
+        (process.env.PAYMENT_PROVIDER ?? "manual") !== "manual")
+    ) {
       return NextResponse.json(
-        { ok: false, error: "Demo payments are not available in production." },
+        { ok: false, error: "Demo payments are unavailable for the configured payment provider." },
         { status: 400 },
       );
     }
@@ -76,7 +84,7 @@ export async function POST(req: Request) {
     const email = clean(body.email, 160);
     const phone = clean(body.phone, 40);
     const notes = clean(body.notes, 1000);
-    const deliverySpeed: DeliverySpeed = clean(body.deliverySpeed, 20) === "priority" ? "priority" : "standard";
+    const selectedShippingMethodId = clean(body.shippingMethodId, 40);
     const demoPayment = body.demoPayment === true;
     const demoPaymentMethod = clean(body.demoPaymentMethod, 20) === "card" ? "demo_card" : "demo_paypal";
     const fulfillmentRaw = clean(body.fulfillment, 10);
@@ -108,7 +116,13 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    if (fulfillment === "ship" && (!shippingAddress || !shippingAddress.addressLine1 || !shippingAddress.city || !shippingAddress.country)) {
+    if (fulfillment === "ship" && !phone) {
+      return NextResponse.json(
+        { ok: false, error: "Please provide a phone number for delivery." },
+        { status: 400 },
+      );
+    }
+    if (fulfillment === "ship" && !isCompleteShippingAddress(shippingAddress)) {
       return NextResponse.json(
         { ok: false, error: "Please provide your complete shipping address." },
         { status: 400 },
@@ -195,8 +209,40 @@ export async function POST(req: Request) {
       });
     }
 
-    const shippingFeeCents = getShippingFeeCents(fulfillment, shippingAddress, deliverySpeed);
-    const totalCents = subtotal + shippingFeeCents;
+    const quote = await calculateShippingQuote(fulfillment, shippingAddress, subtotal, 0);
+    const shippingCountry = fulfillment === "ship"
+      ? normalizeCountry(shippingAddress?.country ?? "")
+      : "";
+    const freeLocalDelivery = shippingCountry === "US" &&
+      quote.localDeliveryEligibility === "eligible";
+    const defaultShippingMethodId = fulfillment === "pickup"
+      ? "store_pickup"
+      : freeLocalDelivery
+        ? "miami_local"
+        : shippingCountry === "US"
+          ? quote.methods.find((method) => method.id === "usps_ground")?.id ??
+            quote.methods.find((method) => method.id === "usps_priority")?.id ??
+            ""
+          : quote.methods.find((method) => method.id === "first_class_international")?.id ?? "";
+    const requestedShippingMethodId = selectedShippingMethodId || defaultShippingMethodId;
+    const selectedMethod = quote.methods.find((method) => method.id === requestedShippingMethodId);
+    const selectedMethodAllowed = selectedMethod && (
+      fulfillment === "pickup"
+        ? selectedMethod.id === "store_pickup"
+        : shippingCountry === "US"
+          ? freeLocalDelivery
+            ? selectedMethod.id === "miami_local" && selectedMethod.feeCents === 0
+            : selectedMethod.id === "usps_ground" || selectedMethod.id === "usps_priority"
+          : selectedMethod.id === "first_class_international"
+    );
+    if (!selectedMethod || !selectedMethodAllowed) {
+      return NextResponse.json(
+        { ok: false, error: "The selected shipping method is not available for this address." },
+        { status: 400 },
+      );
+    }
+    const shippingFeeCents = selectedMethod.feeCents;
+    const totalCents = quote.subtotalCents + shippingFeeCents + quote.taxCents + quote.additionalFeeCents;
 
     for (const item of items) {
       if (!(await db.reserveProductStock(item.slug, item.qty, item.size, item.color))) {
@@ -240,27 +286,56 @@ export async function POST(req: Request) {
             phone: phone || null,
             shippingAddress,
             fulfillment,
-            deliverySpeed: fulfillment === "ship" ? deliverySpeed : undefined,
+            shippingMethodId: selectedMethod.id,
+            shippingMethodName: selectedMethod.name,
+            freeDeliveryEligible: fulfillment === "ship" && selectedMethod.id === "miami_local" && selectedMethod.feeCents === 0,
+            pickupLocation: fulfillment === "pickup"
+              ? (await db.getSiteSettings())?.shipping?.pickupAddress ??
+                "Queen's Highway, George Town, The Bahamas"
+              : null,
+            deliverySpeed: fulfillment === "ship"
+              ? selectedMethod.id === "usps_priority"
+                ? "priority"
+                : "standard"
+              : undefined,
             notes: notes || null,
             items,
             subtotalCents: subtotal,
+            discountCents: 0,
+            taxCents: quote.taxCents,
+            additionalFeeCents: quote.additionalFeeCents,
             shippingFeeCents,
             totalCents,
             currency: "USD",
             status: "pending",
             paymentMethod: checkout.paymentMethod,
             paymentStatus: checkout.paymentStatus,
+            paymentProviderOrderId: checkout.paymentProviderOrderId ?? null,
             customerAccessTokenHash: hashOrderAccessToken(accessToken),
           });
         orderPersisted = true;
         if (created.paymentStatus === "paid") {
           await notifyNewOrder(created);
-          await sendOrderConfirmationToCustomer(created);
+          const sent = await sendOrderConfirmationToCustomer(created);
+          if (sent) {
+            await db.completeCustomerConfirmation(orderNumber);
+          }
+          await db.addOrderActivity({
+            id: randomUUID(),
+            orderId: created.id,
+            orderNumber,
+            kind: sent ? "confirmation_email_sent" : "confirmation_email_failed",
+            description: sent
+              ? "Order confirmation email sent."
+              : "Order confirmation email could not be sent.",
+            actor: "System",
+          });
         }
         const response = NextResponse.json({
           ok: true,
           orderNumber,
           redirectUrl: checkout.redirectUrl ?? null,
+          paymentProviderOrderId: checkout.paymentProviderOrderId ?? null,
         });
         response.cookies.set(orderAccessCookieName(orderNumber), accessToken, {
           httpOnly: true,

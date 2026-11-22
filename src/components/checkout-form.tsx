@@ -1,19 +1,31 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Check, Loader2, ShoppingBag, TriangleAlert } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
 import { useCartLines } from "@/components/cart-view";
 import { formatMoney } from "@/lib/format";
 import { PayPalButtons } from "@/components/paypal-buttons";
-import { getShippingFeeCents, type DeliverySpeed } from "@/lib/shipping";
+import { PayPalCheckoutButtons } from "@/components/paypal-checkout-buttons";
+import type { DeliverySpeed, ShippingQuote } from "@/lib/shipping";
 
-type CheckoutMode = "manual" | "demo";
+function isUnitedStatesCountry(country: string): boolean {
+  return ["us", "usa", "united states", "united states of america"].includes(
+    country.trim().toLowerCase(),
+  );
+}
 
-export function CheckoutForm() {
-  const demoPaymentsEnabled = process.env.NODE_ENV !== "production";
+export function CheckoutForm({
+  paymentProvider,
+  paypalClientId,
+}: {
+  paymentProvider: string;
+  paypalClientId?: string;
+}) {
+  const demoPaymentsEnabled =
+    paymentProvider === "manual" && process.env.NODE_ENV !== "production";
   const router = useRouter();
   const { items, clear, hydrated } = useCart();
   const { lines, subtotal, error: catalogError } = useCartLines();
@@ -22,25 +34,145 @@ export function CheckoutForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [fulfillment, setFulfillment] = useState<"pickup" | "ship">("pickup");
   const [deliverySpeed, setDeliverySpeed] = useState<DeliverySpeed>("standard");
+  const [shippingAddressLine1, setShippingAddressLine1] = useState("");
+  const [shippingAddressLine2, setShippingAddressLine2] = useState("");
   const [shippingCity, setShippingCity] = useState("");
   const [shippingRegion, setShippingRegion] = useState("");
   const [shippingPostalCode, setShippingPostalCode] = useState("");
+  const [shippingCountry, setShippingCountry] = useState("");
+  const [shippingMethodId, setShippingMethodId] = useState("");
+  const [shippingQuote, setShippingQuote] = useState<ShippingQuote | null>(null);
+  const [shippingQuoteStatus, setShippingQuoteStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [shippingQuoteRetry, setShippingQuoteRetry] = useState(0);
   const [paypalResetKey, setPaypalResetKey] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const shippingQuoteRequestRef = useRef(0);
+  const shippingQuoteAbortRef = useRef<AbortController | null>(null);
   const resetPayPal = () => setPaypalResetKey((value) => value + 1);
-  const shippingFeeCents = getShippingFeeCents(
-    fulfillment,
-    fulfillment === "ship"
-      ? {
-          city: shippingCity,
-          region: shippingRegion,
-          postalCode: shippingPostalCode,
-        }
-      : null,
-    deliverySpeed,
-  );
+  const deliveryAddress = {
+    addressLine1: shippingAddressLine1,
+    addressLine2: shippingAddressLine2,
+    city: shippingCity,
+    region: shippingRegion,
+    postalCode: shippingPostalCode,
+    country: shippingCountry,
+  };
+  const isUnitedStatesAddress = isUnitedStatesCountry(shippingCountry);
+  function invalidateShippingAddress() {
+    shippingQuoteRequestRef.current += 1;
+    shippingQuoteAbortRef.current?.abort();
+    shippingQuoteAbortRef.current = null;
+    setShippingMethodId("");
+    setShippingQuote(null);
+    setShippingQuoteStatus("idle");
+    setErrors({});
+    resetPayPal();
+  }
 
-  function getCheckoutPayload(mode: CheckoutMode, paypalOrderId?: string) {
+  useEffect(() => {
+    let cancelled = false;
+    const requestId = ++shippingQuoteRequestRef.current;
+    shippingQuoteAbortRef.current?.abort();
+    shippingQuoteAbortRef.current = null;
+    const address = fulfillment === "ship" ? {
+      addressLine1: shippingAddressLine1,
+      addressLine2: shippingAddressLine2,
+      city: shippingCity,
+      region: shippingRegion,
+      postalCode: shippingPostalCode,
+      country: shippingCountry,
+    } : null;
+    const isUs = isUnitedStatesCountry(address?.country ?? "");
+    if (fulfillment === "ship" && (
+      !address?.addressLine1 ||
+      !address.city ||
+      !address.country ||
+      (isUs && (!address.region || !address.postalCode))
+    )) {
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setShippingQuote(null);
+          setShippingQuoteStatus("idle");
+          setShippingMethodId("");
+        }
+      });
+      return;
+    }
+    const controller = new AbortController();
+    shippingQuoteAbortRef.current = controller;
+    const timer = window.setTimeout(() => {
+      setShippingQuote(null);
+      setShippingQuoteStatus("loading");
+      void fetch("/api/shipping/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fulfillment, subtotalCents: subtotal, address }),
+        signal: controller.signal,
+      }).then((response) => {
+        if (!response.ok) throw new Error("Shipping quote request failed.");
+        return response.json();
+      }).then((body: { quote?: ShippingQuote }) => {
+        if (cancelled || requestId !== shippingQuoteRequestRef.current) return;
+        if (!body.quote || !Array.isArray(body.quote.methods)) {
+          throw new Error("The shipping quote returned an invalid response.");
+        }
+        const quote = body.quote;
+        setShippingQuote(quote);
+        setShippingQuoteStatus("ready");
+        setShippingMethodId((current) =>
+          quote?.methods.some((method) => method.id === current)
+            ? current
+            : quote?.methods[0]?.id ?? "",
+        );
+      }).catch(() => {
+        if (!cancelled && requestId === shippingQuoteRequestRef.current) {
+          setShippingQuote(null);
+          setShippingQuoteStatus("error");
+          setShippingMethodId("");
+        }
+      });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+      if (shippingQuoteAbortRef.current === controller) {
+        shippingQuoteAbortRef.current = null;
+      }
+    };
+  }, [fulfillment, shippingAddressLine1, shippingAddressLine2, shippingCity, shippingRegion, shippingPostalCode, shippingCountry, subtotal, shippingQuoteRetry]);
+
+  useEffect(() => () => {
+    shippingQuoteRequestRef.current += 1;
+    shippingQuoteAbortRef.current?.abort();
+  }, []);
+  const freeLocalDeliveryMethod =
+    fulfillment === "ship" &&
+    isUnitedStatesAddress &&
+    shippingQuote?.localDeliveryEligibility === "eligible"
+      ? shippingQuote?.methods.find(
+          (method) => method.id === "miami_local" && method.feeCents === 0,
+        ) ?? null
+      : null;
+  const effectiveShippingMethodId = freeLocalDeliveryMethod
+    ? freeLocalDeliveryMethod.id
+    : shippingMethodId;
+  const selectedShippingMethod =
+    shippingQuote?.methods.find((method) => method.id === effectiveShippingMethodId) ?? null;
+  const shippingFeeCents = selectedShippingMethod?.feeCents ?? null;
+  const taxCents = shippingQuote?.taxCents ?? 0;
+  const additionalFeeCents = shippingQuote?.additionalFeeCents ?? 0;
+  const checkoutTotalCents =
+    (shippingQuote?.subtotalCents ?? subtotal) +
+    (shippingFeeCents ?? 0) +
+    taxCents +
+    additionalFeeCents;
+  const paymentSelectionValid =
+    fulfillment === "pickup"
+      ? shippingQuote?.methods.some((method) => method.id === "store_pickup") === true
+      : selectedShippingMethod !== null;
+
+  function getCheckoutPayload() {
     const form = formRef.current;
     if (!form) return null;
     const data = new FormData(form);
@@ -48,6 +180,7 @@ export function CheckoutForm() {
     const nextErrors: Record<string, string> = {};
     const customerName = String(data.get("customerName") || "").trim();
     const email = String(data.get("email") || "").trim();
+    const phone = String(data.get("phone") || "").trim();
     const shippingAddress =
       fulfillment === "ship"
         ? {
@@ -62,12 +195,25 @@ export function CheckoutForm() {
     if (!customerName) nextErrors.customerName = "Please enter your full name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       nextErrors.email = "Please enter a valid email address.";
+    if (fulfillment === "ship" && !phone)
+      nextErrors.phone = "Please enter a phone number for delivery.";
     if (fulfillment === "ship") {
       if (!shippingAddress?.addressLine1)
         nextErrors.addressLine1 = "Please enter your street address.";
       if (!shippingAddress?.city) nextErrors.city = "Please enter your city.";
       if (!shippingAddress?.country)
         nextErrors.country = "Please enter your country.";
+      if (shippingAddress) {
+        const isUs = isUnitedStatesCountry(shippingAddress.country);
+        if (isUs && !shippingAddress.region)
+          nextErrors.region = "Please enter your state.";
+        if (isUs && !shippingAddress.postalCode)
+          nextErrors.postalCode = "Please enter your ZIP code.";
+      }
+      if (!effectiveShippingMethodId)
+        nextErrors.shippingMethodId = "Please select a valid shipping method.";
+      else if (!shippingQuote?.methods.some((method) => method.id === effectiveShippingMethodId))
+        nextErrors.shippingMethodId = "Please recalculate and select a valid shipping method.";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return null;
@@ -81,10 +227,11 @@ export function CheckoutForm() {
     return {
       customerName,
       email,
-      phone: String(data.get("phone") || ""),
+      phone,
       notes: String(data.get("notes") || ""),
       fulfillment,
-      deliverySpeed,
+      deliverySpeed: effectiveShippingMethodId === "miami_local" ? "standard" : deliverySpeed,
+      shippingMethodId: effectiveShippingMethodId,
       shippingAddress,
       companyWebsite: String(data.get("companyWebsite") || ""),
       items: items.map((i) => ({
@@ -98,7 +245,7 @@ export function CheckoutForm() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const payload = getCheckoutPayload("manual");
+    const payload = getCheckoutPayload();
     if (!payload) return;
 
     setStatus("submitting");
@@ -124,13 +271,14 @@ export function CheckoutForm() {
         );
         return;
       }
-      clear();
       // When a real payment gateway is configured it may return a hosted
       // checkout URL; the default "manual" provider never does.
       if (body.redirectUrl) {
+        if (paymentProvider !== "paypal") clear();
         window.location.href = body.redirectUrl;
         return;
       }
+      clear();
       router.push(`/order/${body.orderNumber}`);
     } catch {
       setStatus("error");
@@ -233,7 +381,7 @@ export function CheckoutForm() {
           </div>
           <div>
             <label htmlFor="phone" className="field-label">
-              Phone / WhatsApp
+              Phone / WhatsApp {fulfillment === "ship" && <span className="text-gold-600">*</span>}
             </label>
             <input
               id="phone"
@@ -241,8 +389,12 @@ export function CheckoutForm() {
               type="tel"
               autoComplete="tel"
               maxLength={40}
+              required={fulfillment === "ship"}
               className="field"
             />
+            {errors.phone && (
+              <p className="mt-1.5 text-xs text-[#b3402e]">{errors.phone}</p>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="notes" className="field-label">
@@ -265,8 +417,7 @@ export function CheckoutForm() {
               Shipping address
             </legend>
             <p className="mt-2 text-sm leading-relaxed text-ink-500">
-              Delivery is free to Miami. All other addresses are $8 standard or
-              $12 priority.
+              Complimentary local delivery available within our designated Miami Beach delivery area.
             </p>
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -281,6 +432,11 @@ export function CheckoutForm() {
                   maxLength={160}
                   className="field"
                   aria-invalid={!!errors.addressLine1}
+                  required
+                  onChange={(event) => {
+                    setShippingAddressLine1(event.target.value);
+                    invalidateShippingAddress();
+                  }}
                 />
                 {errors.addressLine1 && (
                   <p className="mt-1.5 text-xs text-[#b3402e]">
@@ -299,6 +455,10 @@ export function CheckoutForm() {
                   autoComplete="address-line2"
                   maxLength={160}
                   className="field"
+                  onChange={(event) => {
+                    setShippingAddressLine2(event.target.value);
+                    invalidateShippingAddress();
+                  }}
                 />
               </div>
               <div>
@@ -313,8 +473,11 @@ export function CheckoutForm() {
                   maxLength={100}
                   className="field"
                   aria-invalid={!!errors.city}
-                  onChange={(event) => setShippingCity(event.target.value)}
-                  onBlur={resetPayPal}
+                  required
+                  onChange={(event) => {
+                    setShippingCity(event.target.value);
+                    invalidateShippingAddress();
+                  }}
                 />
                 {errors.city && (
                   <p className="mt-1.5 text-xs text-[#b3402e]">{errors.city}</p>
@@ -322,7 +485,7 @@ export function CheckoutForm() {
               </div>
               <div>
                 <label htmlFor="region" className="field-label">
-                  State / province / region
+                  State / province / region {isUnitedStatesAddress && <span className="text-gold-600">*</span>}
                 </label>
                 <input
                   id="region"
@@ -331,13 +494,19 @@ export function CheckoutForm() {
                   autoComplete="address-level1"
                   maxLength={100}
                   className="field"
-                  onChange={(event) => setShippingRegion(event.target.value)}
-                  onBlur={resetPayPal}
+                  required={isUnitedStatesAddress}
+                  onChange={(event) => {
+                    setShippingRegion(event.target.value);
+                    invalidateShippingAddress();
+                  }}
                 />
+                {errors.region && (
+                  <p className="mt-1.5 text-xs text-[#b3402e]">{errors.region}</p>
+                )}
               </div>
               <div>
                 <label htmlFor="postalCode" className="field-label">
-                  Postal / ZIP code
+                  Postal / ZIP code {isUnitedStatesAddress && <span className="text-gold-600">*</span>}
                 </label>
                 <input
                   id="postalCode"
@@ -346,11 +515,15 @@ export function CheckoutForm() {
                   autoComplete="postal-code"
                   maxLength={30}
                   className="field"
-                  onChange={(event) =>
-                    setShippingPostalCode(event.target.value)
-                  }
-                  onBlur={resetPayPal}
+                  required={isUnitedStatesAddress}
+                  onChange={(event) => {
+                    setShippingPostalCode(event.target.value);
+                    invalidateShippingAddress();
+                  }}
                 />
+                {errors.postalCode && (
+                  <p className="mt-1.5 text-xs text-[#b3402e]">{errors.postalCode}</p>
+                )}
               </div>
               <div>
                 <label htmlFor="country" className="field-label">
@@ -364,6 +537,11 @@ export function CheckoutForm() {
                   maxLength={100}
                   className="field"
                   aria-invalid={!!errors.country}
+                  required
+                  onChange={(event) => {
+                    setShippingCountry(event.target.value);
+                    invalidateShippingAddress();
+                  }}
                 />
                 {errors.country && (
                   <p className="mt-1.5 text-xs text-[#b3402e]">
@@ -373,44 +551,91 @@ export function CheckoutForm() {
               </div>
             </div>
             <fieldset className="mt-6 border-t border-sand-200 pt-6">
-              <legend className="field-label">Delivery speed</legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    ["standard", "Standard delivery", "$8 · Free to Miami"],
-                    ["priority", "Priority delivery", "$12 · Free to Miami"],
-                  ] as const
-                ).map(([speed, label, price]) => (
-                  <label
-                    key={speed}
-                    className={`flex cursor-pointer items-start gap-3 border p-4 transition-colors ${
-                      deliverySpeed === speed
-                        ? "border-navy-900 bg-ivory-100"
-                        : "border-sand-300 bg-white hover:border-navy-800"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="deliverySpeed"
-                      value={speed}
-                      checked={deliverySpeed === speed}
-                      onChange={() => {
-                        setDeliverySpeed(speed);
-                        resetPayPal();
-                      }}
-                      className="mt-1 accent-navy-900"
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold text-navy-900">
-                        {label}
-                      </span>
-                      <span className="mt-1 block text-xs text-ink-500">
-                        {price}
-                      </span>
+              <legend className="field-label">Shipping method</legend>
+              {(!selectedShippingMethod || shippingFeeCents === null) && (
+                <p className="mb-3 text-sm font-semibold text-navy-900">
+                  {shippingQuoteStatus === "loading"
+                    ? "Calculating shipping options…"
+                    : "Shipping: Calculated at checkout"}
+                </p>
+              )}
+              {freeLocalDeliveryMethod ? (
+                <div className="flex items-start gap-3 border border-navy-900 bg-ivory-100 p-4">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-800" aria-hidden="true" />
+                  <span>
+                    <span className="block text-sm font-semibold text-navy-900">
+                      Free Local Delivery
                     </span>
-                  </label>
-                ))}
-              </div>
+                    <span className="mt-1 block text-xs text-ink-500">
+                      Complimentary · $0.00
+                    </span>
+                    <span className="mt-1 block text-xs text-ink-500">
+                      Estimated delivery: {freeLocalDeliveryMethod.estimatedDelivery}
+                    </span>
+                  </span>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {shippingQuote?.methods.map((method) => (
+                    <label key={method.id} className={`flex cursor-pointer items-start gap-3 border p-4 ${shippingMethodId === method.id ? "border-navy-900 bg-ivory-100" : "border-sand-300 bg-white"}`}>
+                      <input type="radio" name="shippingMethodId" value={method.id} checked={shippingMethodId === method.id} onChange={() => { setShippingMethodId(method.id); setDeliverySpeed(method.id === "usps_priority" ? "priority" : "standard"); resetPayPal(); }} className="mt-1 accent-navy-900" />
+                      <span>
+                        <span className="block text-sm font-semibold text-navy-900">
+                          {method.id === "miami_local" && method.feeCents === 0
+                            ? "Free Local Delivery"
+                            : method.name}
+                        </span>
+                        <span className="mt-1 block text-xs text-ink-500">
+                          {method.id === "miami_local" && method.feeCents === 0
+                            ? "$0.00"
+                            : method.feeCents === 0
+                              ? "FREE"
+                              : formatMoney(method.feeCents)}
+                          {" · "}{method.estimatedDelivery}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              {shippingQuoteStatus === "error" && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3" role="alert">
+                  <p className="text-sm text-[#8f3526]">
+                    Shipping options are temporarily unavailable. Please try again.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShippingQuoteRetry((value) => value + 1)}
+                    className="text-sm font-semibold text-navy-900 underline underline-offset-4"
+                  >
+                    Retry shipping calculation
+                  </button>
+                </div>
+              )}
+              {shippingQuoteStatus === "ready" && shippingQuote?.methods.length === 0 && (
+                <p className="mt-3 text-sm text-ink-600" role="status">
+                  {!isUnitedStatesAddress
+                    ? "International shipping is not currently available for this destination. Please contact us for assistance."
+                    : shippingQuote.localDeliveryEligibility === "invalid_address"
+                      ? shippingQuote.localDeliveryMessage
+                      : "Shipping is not currently available for this address. Please contact us for assistance."}
+                </p>
+              )}
+              {isUnitedStatesAddress &&
+                shippingQuoteStatus === "ready" &&
+                shippingQuote?.localDeliveryEligibility !== "eligible" &&
+                shippingQuote?.methods.some((method) =>
+                  method.id === "usps_ground" || method.id === "usps_priority",
+                ) && (
+                  <p className="mt-3 text-sm text-ink-500" role="status">
+                    {shippingQuote.localDeliveryMessage}
+                  </p>
+                )}
+              {shippingQuoteStatus === "idle" && !shippingQuote && (
+                <p className="mt-3 text-xs text-ink-500">
+                  Enter a complete address to calculate eligible shipping methods.
+                </p>
+              )}
             </fieldset>
           </fieldset>
         )}
@@ -433,6 +658,7 @@ export function CheckoutForm() {
                 checked={fulfillment === "pickup"}
                 onChange={() => {
                   setFulfillment("pickup");
+                  invalidateShippingAddress();
                   resetPayPal();
                 }}
                 className="mt-1 accent-navy-900"
@@ -442,8 +668,8 @@ export function CheckoutForm() {
                   Collect at the dock
                 </span>
                 <span className="mt-1 block text-xs leading-relaxed text-ink-500">
-                  Free — pick up at the marina gift shop on Queen&apos;s
-                  Highway.
+                Free — {shippingQuote?.pickupAddress || "Queen's Highway, George Town, The Bahamas"}
+                {shippingQuote?.pickupInstructions ? ` · ${shippingQuote.pickupInstructions}` : ""}
                 </span>
               </span>
             </label>
@@ -461,6 +687,7 @@ export function CheckoutForm() {
                 checked={fulfillment === "ship"}
                 onChange={() => {
                   setFulfillment("ship");
+                  invalidateShippingAddress();
                   resetPayPal();
                 }}
                 className="mt-1 accent-navy-900"
@@ -470,7 +697,7 @@ export function CheckoutForm() {
                   Deliver to an address
                 </span>
                 <span className="mt-1 block text-xs leading-relaxed text-ink-500">
-                  Free to Miami, $8 standard or $12 priority elsewhere.
+                  Rates are calculated from your complete shipping address.
                 </span>
               </span>
             </label>
@@ -481,8 +708,12 @@ export function CheckoutForm() {
           <p className="text-sm leading-relaxed text-ink-700">
             <span className="font-semibold text-navy-900">Payment:</span>{" "}
             {demoPaymentsEnabled
-              ? "This local demo simulates PayPal or card checkout; no real payment is taken."
-              : "No online payment provider is connected. Pay for pickup orders at the marina; we will contact you to arrange payment for shipped orders."}{" "}
+              ? "This development-only payment simulation does not take or receive real payment."
+              : paymentProvider === "paypal"
+                ? "Pay securely through PayPal. Your payment is confirmed by PayPal before your order is marked paid."
+                : paymentProvider === "stripe"
+                  ? "Pay securely through Stripe. Your payment is confirmed by Stripe before your order is marked paid."
+                  : "Payment is arranged at pickup; no online payment is taken."}{" "}
             Delivery fees are calculated from your address.{" "}
             <Link
               href="/shipping"
@@ -508,14 +739,14 @@ export function CheckoutForm() {
 
         <div className="mt-8 border-t border-sand-200 pt-8">
           <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-navy-900">
-            Pay securely with PayPal
+            {demoPaymentsEnabled ? "Demo payment flow" : "Payment"}
           </p>
           {demoPaymentsEnabled ? (
             <PayPalButtons
               key={paypalResetKey}
-              getPayload={getCheckoutPayload}
-              totalCents={subtotal + shippingFeeCents}
-              disabled={status === "submitting" || lines === null}
+              getPayload={() => getCheckoutPayload()}
+              totalCents={checkoutTotalCents}
+              disabled={status === "submitting" || lines === null || !paymentSelectionValid}
               onComplete={(orderNumber) => {
                 clear();
                 router.push(`/order/${orderNumber}`);
@@ -525,13 +756,41 @@ export function CheckoutForm() {
                 setError(message);
               }}
             />
+          ) : paymentProvider === "paypal" && paypalClientId ? (
+            <PayPalCheckoutButtons
+              key={paypalResetKey}
+              clientId={paypalClientId}
+              getPayload={getCheckoutPayload}
+              totalCents={checkoutTotalCents}
+              disabled={status === "submitting" || lines === null || !paymentSelectionValid}
+              onComplete={(orderNumber) => {
+                clear();
+                router.push(`/order/${orderNumber}`);
+              }}
+              onError={(message) => {
+                setStatus("error");
+                setError(message);
+              }}
+              onCancel={() => {
+                setStatus("error");
+                setError("PayPal checkout was cancelled. Your order has not been paid.");
+              }}
+            />
           ) : (
             <button
               type="submit"
-              disabled={status === "submitting" || lines === null}
+              disabled={status === "submitting" || lines === null || !paymentSelectionValid}
               className="inline-flex w-full items-center justify-center border border-navy-900 bg-navy-900 px-7 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-ivory-50 transition-colors hover:bg-transparent hover:text-navy-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {status === "submitting" ? "Placing order…" : "Place order"}
+              {status === "submitting"
+                ? paymentProvider === "paypal"
+                  ? "Connecting to PayPal…"
+                  : "Placing order…"
+                : paymentProvider === "paypal"
+                  ? "Continue to PayPal"
+                  : paymentProvider === "stripe"
+                    ? "Continue to secure checkout"
+                    : "Place order"}
             </button>
           )}
         </div>
@@ -590,10 +849,30 @@ export function CheckoutForm() {
                 <div className="flex justify-between text-ink-500">
                   <span>Delivery</span>
                   <span>
-                    {shippingFeeCents === 0
+                    {shippingFeeCents === null
+                      ? "Calculated at checkout"
+                      : shippingFeeCents === 0
                       ? "Free"
                       : formatMoney(shippingFeeCents)}
                   </span>
+                </div>
+              )}
+              {fulfillment === "pickup" && (
+                <div className="flex justify-between text-ink-500">
+                  <span>Pickup</span>
+                  <span>{paymentSelectionValid ? "Free" : "Calculated at checkout"}</span>
+                </div>
+              )}
+              {taxCents > 0 && (
+                <div className="flex justify-between text-ink-500">
+                  <span>Tax</span>
+                  <span>{formatMoney(taxCents)}</span>
+                </div>
+              )}
+              {additionalFeeCents > 0 && (
+                <div className="flex justify-between text-ink-500">
+                  <span>Additional fee</span>
+                  <span>{formatMoney(additionalFeeCents)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-sand-200 pt-3">
@@ -603,7 +882,9 @@ export function CheckoutForm() {
                     : "Order total"}
                 </span>
                 <span className="font-display text-xl text-navy-900">
-                  {formatMoney(subtotal + shippingFeeCents)}
+                  {fulfillment === "ship" && shippingFeeCents === null
+                    ? "Calculated at checkout"
+                    : formatMoney(checkoutTotalCents)}
                 </span>
               </div>
             </div>

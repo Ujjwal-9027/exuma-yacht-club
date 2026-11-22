@@ -30,6 +30,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   images: {},
   experimental: {
+    agentUpgrade: "security",
     serverActions: {
       bodySizeLimit: "6mb",
     },

@@ -19,7 +19,6 @@ const adminNav = [
   { label: "Products", href: "/admin/products", icon: Package },
   { label: "Orders", href: "/admin/orders", icon: ClipboardList },
   { label: "Inquiries", href: "/admin/inquiries", icon: MessageSquare },
-  { label: "Website content", href: "/admin/content", icon: Settings },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ] as const;
 
@@ -27,17 +26,23 @@ const adminNav = [
 export async function AdminShell({
   title,
   children,
+  printContentOnly = false,
 }: {
   title: string;
   children: ReactNode;
+  printContentOnly?: boolean;
 }) {
   await requireAdmin();
   const unreadInquiries = await db.count("inquiries", {
     readAt: { $exists: false },
   });
   return (
-    <div className="min-h-[70vh] bg-[#f4f3ef] lg:flex">
-      <aside className="border-b border-navy-800 bg-navy-950 text-ivory-100 lg:sticky lg:top-0 lg:h-screen lg:max-h-screen lg:w-64 lg:overflow-y-auto lg:self-start lg:border-b-0 lg:border-r">
+    <div
+      className={`min-h-[70vh] bg-[#f4f3ef] lg:flex ${printContentOnly ? "print:bg-white" : ""}`}
+    >
+      <aside
+        className={`border-b border-navy-800 bg-navy-950 text-ivory-100 lg:sticky lg:top-0 lg:h-screen lg:max-h-screen lg:w-64 lg:overflow-y-auto lg:self-start lg:border-b-0 lg:border-r ${printContentOnly ? "print:hidden" : ""}`}
+      >
         <div className="flex items-center justify-between px-5 py-5 lg:block lg:px-6">
           <Link href="/admin" className="flex items-center gap-2.5">
             <AnchorMark className="h-5 w-5 text-gold-400" />
@@ -93,7 +98,9 @@ export async function AdminShell({
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+      <main
+        className={`min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10 lg:py-10 ${printContentOnly ? "print:bg-white print:p-0" : ""}`}
+      >
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sand-300 pb-6">
             <div>
@@ -106,7 +113,7 @@ export async function AdminShell({
             </div>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-navy-800 lg:hidden"
+              className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-navy-800 lg:hidden ${printContentOnly ? "print:hidden" : ""}`}
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" /> Website
             </Link>

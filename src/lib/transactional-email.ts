@@ -142,6 +142,8 @@ export function buildTransactionalOrderEmail(
     : `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#F7F1E5;border-left:3px solid #B18A4A;"><strong style="color:#0D2935;font-size:14px;">Delivery details</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">${addressHtml(order)}</span>${meaningful(order.shippingCarrier) ? `<br><span style="color:#4F5D61;font-size:13px;">Carrier: ${escapeHtml(order.shippingCarrier)}</span>` : ""}${meaningful(order.trackingNumber) ? `<br><span style="color:#4F5D61;font-size:13px;">Tracking: ${escapeHtml(order.trackingNumber)}</span>` : ""}</div></td></tr>`;
   const paymentMethodLabel = order.paymentMethod === "stripe"
     ? "Stripe"
+    : order.paymentMethod === "paypal"
+      ? "PayPal"
     : order.paymentMethod === "at_pickup"
       ? "Pay at pickup"
       : order.paymentMethod.startsWith("demo_")

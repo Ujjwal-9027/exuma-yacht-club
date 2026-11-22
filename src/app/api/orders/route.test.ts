@@ -34,8 +34,25 @@ describe("POST orders production payment guard", () => {
     expect(response.status).toBe(400);
     expect(body).toEqual({
       ok: false,
-      error: "Demo payments are not available in production.",
+      error: "Demo payments are unavailable for the configured payment provider.",
     });
+    expect(mocks.createOrder).not.toHaveBeenCalled();
+  });
+
+  it("rejects demo payments when a real gateway is configured", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("PAYMENT_PROVIDER", "paypal");
+    const request = new Request("https://example.test/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ demoPayment: true }),
+    });
+
+    const response = await POST(request);
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.ok).toBe(false);
     expect(mocks.createOrder).not.toHaveBeenCalled();
   });
 });

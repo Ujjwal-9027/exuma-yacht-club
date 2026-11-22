@@ -6,9 +6,10 @@
  * and no online payment is taken. To enable a real gateway, implement the
  * interface below and select it via the PAYMENT_PROVIDER env var.
  *
- * No gateway is hardcoded here — the client has not yet confirmed a
- * provider (see README → "Payments").
+ * Hosted gateways are selected server-side using PAYMENT_PROVIDER.
  */
+
+import { paypalProvider } from "@/lib/payments/paypal";
 
 export type CheckoutInput = {
   orderNumber: string;
@@ -25,6 +26,8 @@ export type CheckoutResult = {
   paymentStatus: "unpaid" | "paid" | "pending";
   /** Set when the customer must be redirected to a hosted checkout page. */
   redirectUrl?: string;
+  /** Provider-side order identifier used to validate payment capture. */
+  paymentProviderOrderId?: string;
 };
 
 export interface PaymentProvider {
@@ -96,6 +99,7 @@ export function getPaymentProvider(): PaymentProvider {
   const id = process.env.PAYMENT_PROVIDER ?? "manual";
   switch (id) {
     case "stripe": return stripeProvider;
+    case "paypal": return paypalProvider;
     case "manual":
     default:
       return manualProvider;

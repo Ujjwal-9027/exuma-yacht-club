@@ -115,6 +115,10 @@ export type Order = {
   phone: string | null;
   shippingAddress?: ShippingAddress | null;
   fulfillment: string;
+  shippingMethodId?: ShippingMethodId | null;
+  shippingMethodName?: string | null;
+  freeDeliveryEligible?: boolean;
+  pickupLocation?: string | null;
   deliverySpeed?: string;
   notes: string | null;
   items: OrderItem[];
@@ -130,6 +134,7 @@ export type Order = {
   status: string;
   paymentMethod: string;
   paymentStatus: string;
+  paymentProviderOrderId?: string | null;
   paymentReference?: string | null;
   paymentDate?: Date | null;
   customerConfirmationEmailSentAt?: Date | null;
@@ -143,8 +148,27 @@ export type Order = {
   fulfillmentStatus?: string;
   shippingCarrier?: string | null;
   trackingNumber?: string | null;
+  trackingUrl?: string | null;
   createdAt: Date;
   updatedAt?: Date;
+};
+
+export type OrderActivityKind =
+  | "fulfillment_updated"
+  | "tracking_updated"
+  | "payment_verified"
+  | "payment_failed"
+  | "confirmation_email_sent"
+  | "confirmation_email_failed";
+
+export type OrderActivity = {
+  id: string;
+  orderId: number;
+  orderNumber: string;
+  kind: OrderActivityKind;
+  description: string;
+  actor: string;
+  createdAt: Date;
 };
 
 export type ShippingAddress = {
@@ -174,6 +198,31 @@ export type OrderStatusEmailTemplates = Partial<
   Record<OrderStatusEmailStatus, OrderStatusEmailTemplate>
 >;
 
+export type ShippingMethodId = "usps_ground" | "usps_priority" | "miami_local" | "store_pickup" | "first_class_international";
+
+export type ShippingMethodSettings = {
+  id: ShippingMethodId;
+  name: string;
+  enabled: boolean;
+  feeCents: number;
+  estimatedDelivery: string;
+};
+
+export type ShippingSettings = {
+  methods: ShippingMethodSettings[];
+  usGroundFreeThresholdCents: number;
+  domesticRegionCodes: string[];
+  restrictedCountries: string[];
+  localDeliveryEnabled: boolean;
+  pickupEnabled: boolean;
+  pickupAddress: string;
+  pickupInstructions: string;
+  pickupEstimatedTime: string;
+  taxEnabled: boolean;
+  taxCents: number;
+  additionalFeeCents: number;
+};
+
 export type SiteSettings = {
   id: "site";
   businessName: string;
@@ -198,6 +247,7 @@ export type SiteSettings = {
   inquiryNotificationEmail?: string;
   orderNotificationEmail?: string;
   orderStatusEmailTemplates?: OrderStatusEmailTemplates;
+  shipping?: ShippingSettings;
   adminPasswordHash?: string;
   updatedAt: Date;
 };

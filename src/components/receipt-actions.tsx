@@ -196,7 +196,7 @@ export function ReceiptActions({ data }: { data: ReceiptData }) {
       y += 14;
       const totalBoxY = y;
       pdf.setFillColor(250, 248, 244);
-      pdf.roundedRect(pageWidth - margin - 230, totalBoxY, 230, 96, 4, 4, "F");
+      pdf.roundedRect(pageWidth - margin - 230, totalBoxY, 230, 132, 4, 4, "F");
       const totalLine = (label: string, value: string, strong = false) => {
         pdf.setFont("helvetica", strong ? "bold" : "normal");
         pdf.setFontSize(strong ? 13 : 9);
@@ -212,6 +212,12 @@ export function ReceiptActions({ data }: { data: ReceiptData }) {
           ? formatMoney(data.shippingFeeCents, data.currency)
           : "Free",
       );
+      if (data.taxCents > 0) {
+        totalLine("Tax", formatMoney(data.taxCents, data.currency));
+      }
+      if (data.additionalFeeCents > 0) {
+        totalLine("Additional fee", formatMoney(data.additionalFeeCents, data.currency));
+      }
       totalLine(
         "GRAND TOTAL",
         formatMoney(data.totalCents, data.currency),

@@ -1,16 +1,9 @@
 import type { Inquiry, Order } from "@/db/schema";
 import { formatMoney } from "@/lib/format";
 import { escapeHtml, sendCustomerEmail, sendNotification } from "@/lib/email";
+import { buildInquiryNotificationEmail } from "@/lib/inquiry-email";
 import { getManagedSiteSettings } from "@/lib/managed-site";
 import { buildTransactionalOrderEmail } from "@/lib/transactional-email";
-
-const TYPE_LABELS: Record<string, string> = {
-  dockage: "Dockage request",
-  stay: "Stay inquiry",
-  dining: "Reservation inquiry",
-  fuel: "Fuel inquiry",
-  general: "General message",
-};
 
 function row(label: string, value: string | null | undefined): string {
   if (!value) return "";
@@ -18,31 +11,14 @@ function row(label: string, value: string | null | undefined): string {
 }
 
 export async function notifyNewInquiry(inquiry: Inquiry): Promise<void> {
-  const typeLabel = TYPE_LABELS[inquiry.type] ?? inquiry.type;
   const settings = await getManagedSiteSettings();
-  const html = `
-    <div style="font-family:system-ui,sans-serif;max-width:560px">
-      <h2 style="color:#0c2733;margin:0 0 12px">New ${escapeHtml(typeLabel)}</h2>
-      <p style="color:#666;font-size:13px;margin:0 0 16px">Submitted via exumayachtclub.net — reply directly to this email to respond to the guest.</p>
-      <table style="border-collapse:collapse">
-        ${row("Name", inquiry.fullName)}
-        ${row("Email", inquiry.email)}
-        ${row("Phone", inquiry.phone)}
-        ${row("Vessel", inquiry.vesselName)}
-        ${row("LOA", inquiry.vesselLength)}
-        ${row("Arrival", inquiry.arrivalDate)}
-        ${row("Departure", inquiry.departureDate)}
-        ${row("Time", inquiry.timeOfDay)}
-        ${row("Party size", inquiry.partySize)}
-        ${row("Services", inquiry.serviceRequirements)}
-        ${row("Message", inquiry.message)}
-      </table>
-    </div>`;
+  const email = buildInquiryNotificationEmail(inquiry);
   await sendNotification({
     to: settings.inquiryNotificationEmail ?? "",
-    subject: `${typeLabel} — ${inquiry.fullName}`,
-    html,
-    replyTo: inquiry.email,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    replyTo: email.replyTo,
   });
 }
 
@@ -74,7 +50,7 @@ export async function notifyNewOrder(order: Order): Promise<boolean> {
         ${row("Phone", order.phone)}
         ${row("Payment", paymentLabel)}
         ${row("Payment reference", order.paymentReference)}
-        ${row("Delivery", order.fulfillment === "ship" ? `${order.deliverySpeed === "priority" ? "Priority" : "Standard"} delivery to ${order.shippingAddress?.city ?? "address"} (${formatMoney(order.shippingFeeCents ?? 0, order.currency)})` : "Collect at the dock")}
+        ${row("Delivery", order.fulfillment === "ship" ? `${order.shippingMethodId === "miami_local" ? "Local" : order.deliverySpeed === "priority" ? "Priority" : "Standard"} delivery to ${order.shippingAddress?.city ?? "address"} (${formatMoney(order.shippingFeeCents ?? 0, order.currency)})` : "Collect at the dock")}
         ${row("Shipping address", order.shippingAddress ? [
           order.shippingAddress.addressLine1,
           order.shippingAddress.addressLine2,

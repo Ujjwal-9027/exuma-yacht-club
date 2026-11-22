@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { notifyNewOrder, sendOrderConfirmationToCustomer } from "@/lib/notifications";
 
@@ -56,8 +57,27 @@ export async function POST(request: Request) {
 
       if (await db.claimCustomerConfirmation(orderNumber)) {
         const sent = await sendOrderConfirmationToCustomer(paidOrder);
-        if (sent) await db.completeCustomerConfirmation(orderNumber);
-        else await db.releaseCustomerConfirmation(orderNumber);
+        if (sent) {
+          await db.completeCustomerConfirmation(orderNumber);
+          await db.addOrderActivity({
+            id: randomUUID(),
+            orderId: paidOrder.id,
+            orderNumber,
+            kind: "confirmation_email_sent",
+            description: "Order confirmation email sent.",
+            actor: "System",
+          });
+        } else {
+          await db.releaseCustomerConfirmation(orderNumber);
+          await db.addOrderActivity({
+            id: randomUUID(),
+            orderId: paidOrder.id,
+            orderNumber,
+            kind: "confirmation_email_failed",
+            description: "Order confirmation email could not be sent.",
+            actor: "System",
+          });
+        }
       }
       if (await db.claimAdminNotification(orderNumber)) {
         const sent = await notifyNewOrder(paidOrder);

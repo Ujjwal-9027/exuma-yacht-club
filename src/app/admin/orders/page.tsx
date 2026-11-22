@@ -108,13 +108,21 @@ export default async function AdminOrdersPage({
                   <td className="px-4 py-3.5 whitespace-nowrap text-ink-500">
                     {formatDate(row.createdAt)}
                   </td>
-                  <td className="px-4 py-3.5 font-mono text-xs font-semibold text-navy-900">
-                    <Link
-                      href={`/admin/orders/${row.id}`}
-                      className="underline decoration-gold-500 underline-offset-2"
-                    >
-                      {row.orderNumber}
-                    </Link>
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-col items-start gap-2">
+                      <Link
+                        href={`/admin/orders/${row.id}`}
+                        className="font-mono text-xs font-semibold text-navy-900 underline decoration-gold-500 underline-offset-2"
+                      >
+                        {row.orderNumber}
+                      </Link>
+                      <Link
+                        href={`/admin/orders/${row.id}`}
+                        className="inline-flex border border-navy-900 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-navy-900 transition-colors hover:bg-navy-900 hover:text-ivory-50"
+                      >
+                        View details
+                      </Link>
+                    </div>
                   </td>
                   <td className="px-4 py-3.5">
                     <span className="font-medium text-navy-900">
@@ -156,6 +164,10 @@ export default async function AdminOrdersPage({
                   <td className="px-4 py-3.5 text-ink-500">
                     {row.paymentMethod === "at_pickup"
                       ? "At pickup"
+                      : row.paymentMethod === "paypal"
+                        ? "PayPal"
+                        : row.paymentMethod === "stripe"
+                          ? "Stripe"
                       : row.paymentMethod}
                     <span className="block text-xs">({row.paymentStatus})</span>
                   </td>

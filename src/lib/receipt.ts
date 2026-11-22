@@ -13,10 +13,13 @@ export type ReceiptData = {
   phone: string | null;
   fulfillment: string;
   deliverySpeed?: string;
+  shippingMethodId?: Order["shippingMethodId"];
   shippingAddress?: Order["shippingAddress"];
   items: Order["items"];
   subtotalCents: number;
   shippingFeeCents: number;
+  taxCents: number;
+  additionalFeeCents: number;
   totalCents: number;
   currency: string;
   paymentMethod: string;
@@ -35,21 +38,27 @@ export function toReceiptData(order: Order): ReceiptData {
     phone: order.phone,
     fulfillment: order.fulfillment,
     deliverySpeed: order.deliverySpeed,
+    shippingMethodId: order.shippingMethodId,
     shippingAddress: order.shippingAddress,
     items: order.items,
     subtotalCents: order.subtotalCents,
     shippingFeeCents: order.shippingFeeCents ?? 0,
+    taxCents: order.taxCents ?? 0,
+    additionalFeeCents: order.additionalFeeCents ?? 0,
     totalCents: order.totalCents,
     currency: order.currency,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
-    paymentReference: PAYMENT_REFERENCE_PLACEHOLDER,
+    paymentReference:
+      order.paymentReference || PAYMENT_REFERENCE_PLACEHOLDER,
     contactPhone: site.phone.label,
     website: site.url,
   };
 }
 
 export function paymentLabel(paymentMethod: string, fulfillment: string): string {
+  if (paymentMethod === "paypal") return "PayPal";
+  if (paymentMethod === "stripe") return "Stripe";
   if (paymentMethod === "demo_card") return "Demo debit card";
   if (paymentMethod === "demo_paypal") return "Demo PayPal";
   if (paymentMethod === "at_pickup") {
@@ -67,6 +76,7 @@ export function paymentStatusLabel(data: ReceiptData): string {
 
 export function deliveryLabel(data: ReceiptData): string {
   if (data.fulfillment !== "ship") return "Collect at the dock";
+  if (data.shippingMethodId === "miami_local") return "Local delivery";
   return `${data.deliverySpeed === "priority" ? "Priority" : "Standard"} delivery`;
 }
 
@@ -110,6 +120,8 @@ export function buildReceiptHtml(data: ReceiptData): string {
 </dl><table><thead><tr><th style="text-align:left">Item</th><th style="text-align:right">Amount</th></tr></thead><tbody>${items}</tbody><tfoot>
 <tr><td>Items</td><td>${formatMoney(data.subtotalCents, data.currency)}</td></tr>
 <tr><td>Delivery</td><td>${data.shippingFeeCents ? formatMoney(data.shippingFeeCents, data.currency) : "Free"}</td></tr>
+${data.taxCents > 0 ? `<tr><td>Tax</td><td>${formatMoney(data.taxCents, data.currency)}</td></tr>` : ""}
+${data.additionalFeeCents > 0 ? `<tr><td>Additional fee</td><td>${formatMoney(data.additionalFeeCents, data.currency)}</td></tr>` : ""}
 <tr class="total"><td>Total</td><td>${formatMoney(data.totalCents, data.currency)}</td></tr>
 </tfoot></table><p>Thank you for your order.</p></body></html>`;
 }

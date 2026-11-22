@@ -3,6 +3,7 @@ import type {
   Inquiry,
   InquiryNote,
   InquiryStatus,
+  OrderActivity,
   Order,
   Product,
   SiteSettings,
@@ -31,6 +32,8 @@ async function connectDatabase(): Promise<Db> {
   await Promise.all([
     database.collection("products").createIndex({ slug: 1 }, { unique: true }),
     database.collection("orders").createIndex({ orderNumber: 1 }, { unique: true }),
+    database.collection("order_activity").createIndex({ id: 1 }, { unique: true }),
+    database.collection("order_activity").createIndex({ orderId: 1, createdAt: 1 }),
     database.collection("settings").createIndex({ id: 1 }, { unique: true }),
     database.collection("inquiries").createIndex({ createdAt: -1, type: 1, status: 1 }),
     database.collection("rate_limits").createIndex({ resetAt: 1 }, { expireAfterSeconds: 0 }),
@@ -326,42 +329,88 @@ export const db = {
   async getOrderById(id: number): Promise<Order | null> {
     return collection<Order>("orders").then((c) => c.findOne({ id }));
   },
+  async addOrderActivity(
+    activity: Omit<OrderActivity, "createdAt"> & { createdAt?: Date },
+  ): Promise<void> {
+    const createdAt = activity.createdAt ?? new Date();
+    await (await collection<OrderActivity>("order_activity")).updateOne(
+      { id: activity.id },
+      { $setOnInsert: { ...activity, createdAt } },
+      { upsert: true },
+    );
+  },
+  async listOrderActivity(orderId: number): Promise<OrderActivity[]> {
+    return (await collection<OrderActivity>("order_activity"))
+      .find({ orderId })
+      .sort({ createdAt: 1 })
+      .toArray()
+      .then((events) => events.map(stripMongoId));
+  },
   async setOrderStatus(id: number, status: string, fields: Partial<Order> = {}) {
     await (await collection<Order>("orders")).updateOne({ id }, { $set: { status, fulfillmentStatus: status, ...fields, updatedAt: new Date() } });
   },
   async markOrderPaid(orderNumber: string, fields: {
+    paymentMethod?: string;
     paymentReference: string;
     amountPaidCents: number;
     paymentDate: Date;
   }): Promise<Order | null> {
-    const result = await (await collection<Order>("orders")).findOneAndUpdate(
-      { orderNumber },
+    const orders = await collection<Order>("orders");
+    const paymentMethod = fields.paymentMethod ?? "stripe";
+    await orders.updateOne(
+      { orderNumber, paymentStatus: { $ne: "paid" }, paymentMethod },
       { $set: {
         paymentStatus: "paid",
-        paymentMethod: "stripe",
         paymentReference: fields.paymentReference,
         amountPaidCents: fields.amountPaidCents,
         outstandingBalanceCents: 0,
         paymentDate: fields.paymentDate,
         updatedAt: new Date(),
       } },
-      { returnDocument: "after" },
     );
-    return result;
+    const order = await orders.findOne({ orderNumber });
+    if (!order) return null;
+    if (order.paymentStatus !== "paid" || order.paymentMethod !== paymentMethod) {
+      return stripMongoId(order);
+    }
+    await db.addOrderActivity({
+      id: `payment-verified:${orderNumber}:${fields.paymentReference}`,
+      orderId: order.id,
+      orderNumber,
+      kind: "payment_verified",
+      description: `Payment verified by ${paymentMethod === "paypal" ? "PayPal" : "Stripe"}.`,
+      actor: paymentMethod === "paypal" ? "PayPal" : "Stripe",
+      createdAt: fields.paymentDate,
+    });
+    return stripMongoId(order);
   },
   async markOrderPaymentFailed(orderNumber: string, fields: {
+    paymentMethod?: string;
     paymentReference?: string;
   } = {}): Promise<Order | null> {
-    const result = await (await collection<Order>("orders")).findOneAndUpdate(
-      { orderNumber },
+    const orders = await collection<Order>("orders");
+    const paymentMethod = fields.paymentMethod ?? "stripe";
+    await orders.updateOne(
+      { orderNumber, paymentStatus: { $nin: ["paid", "failed"] }, paymentMethod },
       { $set: {
         paymentStatus: "failed",
         ...(fields.paymentReference ? { paymentReference: fields.paymentReference } : {}),
         updatedAt: new Date(),
       } },
-      { returnDocument: "after" },
     );
-    return result;
+    const order = await orders.findOne({ orderNumber });
+    if (!order) return null;
+    if (order.paymentStatus === "failed" && order.paymentMethod === paymentMethod) {
+      await db.addOrderActivity({
+        id: `payment-failed:${orderNumber}:${fields.paymentReference ?? "unknown"}`,
+        orderId: order.id,
+        orderNumber,
+        kind: "payment_failed",
+        description: `Payment was not completed with ${paymentMethod === "paypal" ? "PayPal" : "Stripe"}.`,
+        actor: paymentMethod === "paypal" ? "PayPal" : "Stripe",
+      });
+    }
+    return stripMongoId(order);
   },
   async claimCustomerConfirmation(orderNumber: string): Promise<boolean> {
     const now = new Date();
@@ -421,6 +470,19 @@ export const db = {
   },
   async getSiteSettings(): Promise<SiteSettings | null> {
     return collection<SiteSettings>("settings").then((c) => c.findOne({ id: "site" }));
+  },
+  async clearLegacyDeliveryLocationSettings(): Promise<void> {
+    await (await collection<SiteSettings>("settings")).updateOne(
+      { id: "site" },
+      {
+        $unset: {
+          "shipping.localDeliveryOrigin": "",
+          "shipping.localDeliveryOriginLat": "",
+          "shipping.localDeliveryOriginLng": "",
+          "shipping.localDeliveryRadiusMiles": "",
+        },
+      },
+    );
   },
   async setSiteSettings(input: Omit<SiteSettings, "id" | "updatedAt">): Promise<void> {
     await (await collection<SiteSettings>("settings")).replaceOne(

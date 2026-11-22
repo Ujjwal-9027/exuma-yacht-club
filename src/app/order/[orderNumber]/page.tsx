@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/format";
 import { ButtonLink, Container } from "@/components/ui";
 import { ReceiptActions } from "@/components/receipt-actions";
 import { OrderAccessForm } from "@/components/order-access-form";
+import { ClearPaidOrderCart } from "@/components/clear-paid-order-cart";
 import { PAYMENT_REFERENCE_PLACEHOLDER, toReceiptData } from "@/lib/receipt";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
 
@@ -45,6 +46,9 @@ export default async function OrderPage({ params }: Props) {
   return (
     <section className="py-14 lg:py-20">
       <Container className="max-w-4xl">
+        {order.paymentMethod === "paypal" && order.paymentStatus === "paid" && (
+          <ClearPaidOrderCart />
+        )}
         <div className="border border-sand-300 bg-white p-7 sm:p-12">
           <CheckCircle2
             className="h-11 w-11 text-gold-600"
@@ -64,8 +68,18 @@ export default async function OrderPage({ params }: Props) {
                 ? "We will contact you to arrange payment for shipping."
                 : "Please pay when you collect at the marina gift shop."
               : order.paymentMethod === "demo_card"
-                ? "Your demo debit-card payment has been recorded."
-                : "Your demo PayPal payment has been recorded."}
+                ? "This was a demo debit-card checkout. No real payment was taken."
+                : order.paymentMethod === "demo_paypal"
+                  ? "This was a demo PayPal checkout. No real payment was taken."
+                  : order.paymentMethod === "paypal"
+                    ? order.paymentStatus === "paid"
+                      ? "Your PayPal payment was confirmed."
+                      : "Your PayPal payment has not been confirmed. You can return to checkout and try again."
+                    : order.paymentMethod === "stripe"
+                      ? order.paymentStatus === "paid"
+                        ? "Your Stripe payment was confirmed."
+                        : "Your Stripe payment is being confirmed."
+                      : "Your order is being processed."}
           </p>
 
           <div className="mt-10 border-t border-sand-200 pt-8">
@@ -132,7 +146,7 @@ export default async function OrderPage({ params }: Props) {
                 </dt>
                 <dd className="mt-1 text-ink-700">
                   {order.fulfillment === "ship"
-                    ? `${order.deliverySpeed === "priority" ? "Priority" : "Standard"} delivery to ${order.shippingAddress?.city ?? "your address"}${order.shippingFeeCents === 0 ? " — free" : ` — ${formatMoney(order.shippingFeeCents ?? 0, order.currency)}`}`
+                    ? `${order.shippingMethodId === "miami_local" ? "Local delivery" : order.deliverySpeed === "priority" ? "Priority delivery" : "Standard delivery"} to ${order.shippingAddress?.city ?? "your address"}${order.shippingFeeCents === 0 ? " — free" : ` — ${formatMoney(order.shippingFeeCents ?? 0, order.currency)}`}`
                     : "Collect at the dock (marina gift shop)"}
                 </dd>
               </div>
@@ -147,7 +161,13 @@ export default async function OrderPage({ params }: Props) {
                       : "Due at pickup"
                     : order.paymentMethod === "demo_card"
                       ? "Demo debit card"
-                      : "Demo PayPal"}
+                      : order.paymentMethod === "demo_paypal"
+                        ? "Demo PayPal"
+                        : order.paymentMethod === "paypal"
+                          ? "PayPal"
+                          : order.paymentMethod === "stripe"
+                            ? "Stripe"
+                            : order.paymentMethod}
                 </dd>
               </div>
               <div>
@@ -155,7 +175,7 @@ export default async function OrderPage({ params }: Props) {
                   Payment reference
                 </dt>
                 <dd className="mt-1 text-ink-700">
-                  {PAYMENT_REFERENCE_PLACEHOLDER}
+                  {order.paymentReference || PAYMENT_REFERENCE_PLACEHOLDER}
                 </dd>
               </div>
             </dl>

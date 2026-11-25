@@ -94,9 +94,12 @@ export function ShopHero() {
               Shop the collection
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
             </ButtonLink>
-            <p className="text-sm leading-relaxed text-ink-500">
-              Choose marina collection or shipping at checkout.
-            </p>
+            <a
+              href="/order-lookup"
+              className="text-xs font-semibold uppercase tracking-[0.12em] text-navy-900 underline decoration-gold-500 underline-offset-4 transition-colors hover:text-gold-700"
+            >
+              Check an order
+            </a>
           </div>
         </div>
       </Container>

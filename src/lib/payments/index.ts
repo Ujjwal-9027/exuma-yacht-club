@@ -114,7 +114,7 @@ const stripeProvider: PaymentProvider = {
         customerName: input.customer.name,
       },
       line_items: lineItems,
-      success_url: `${appUrl}/order/${encodeURIComponent(input.orderNumber)}?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${appUrl}/checkout/success?order=${encodeURIComponent(input.orderNumber)}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appUrl}/checkout/cancelled?order=${encodeURIComponent(input.orderNumber)}`,
     }, { idempotencyKey: `eyc-checkout-${input.orderNumber}` });
     if (!session.url) throw new Error("Stripe did not return a Checkout URL.");

@@ -284,6 +284,16 @@ export const db = {
   async getOrderByNumber(orderNumber: string): Promise<Order | null> {
     return collection<Order>("orders").then((c) => c.findOne({ orderNumber }));
   },
+  async getOrdersByEmail(email: string, limit = 50): Promise<Order[]> {
+    const escapedEmail = escapeRegex(email.trim());
+    return collection<Order>("orders").then((c) =>
+      c
+        .find({ email: { $regex: `^${escapedEmail}$`, $options: "i" } })
+        .sort({ createdAt: -1 })
+        .limit(Math.min(100, Math.max(1, limit)))
+        .toArray(),
+    );
+  },
   async setOrderAccessCode(id: number, codeHash: string, expiresAt: Date): Promise<void> {
     await (await collection<Order>("orders")).updateOne(
       { id },
@@ -313,6 +323,23 @@ export const db = {
           customerAccessCodeHash: "",
           customerAccessCodeExpiresAt: "",
         },
+      },
+    );
+    return result.matchedCount > 0;
+  },
+  async consumeOrderLookupCode(id: number, codeHash: string, now: Date): Promise<boolean> {
+    const result = await (await collection<Order>("orders")).updateOne(
+      {
+        id,
+        customerAccessCodeHash: codeHash,
+        customerAccessCodeExpiresAt: { $gt: now },
+      },
+      {
+        $unset: {
+          customerAccessCodeHash: "",
+          customerAccessCodeExpiresAt: "",
+        },
+        $set: { updatedAt: now },
       },
     );
     return result.matchedCount > 0;

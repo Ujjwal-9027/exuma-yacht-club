@@ -14,6 +14,7 @@ import { ClearPaidOrderCart } from "@/components/clear-paid-order-cart";
 import { PaymentStatusCheck } from "@/components/payment-status-check";
 import { PAYMENT_REFERENCE_PLACEHOLDER, toReceiptData } from "@/lib/receipt";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
+import { hasOrderLookupAccess, ORDER_LOOKUP_COOKIE } from "@/lib/order-lookup-access";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -40,7 +41,11 @@ export default async function OrderPage({ params }: Props) {
   const accessToken = cookieStore.get(
     orderAccessCookieName(orderNumber),
   )?.value;
-  if (!hasOrderAccess(order, accessToken, await isAdminAuthed())) {
+  const lookupToken = cookieStore.get(ORDER_LOOKUP_COOKIE)?.value;
+  if (
+    !hasOrderAccess(order, accessToken, await isAdminAuthed()) &&
+    !(order && hasOrderLookupAccess(order, lookupToken))
+  ) {
     return <OrderAccessForm orderNumber={orderNumber} />;
   }
 

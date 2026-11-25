@@ -3,9 +3,10 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { EMAIL_RE, clean } from "@/lib/server-utils";
 import { getEmailProvider } from "@/lib/email";
-import { buildReceiptHtml, toReceiptData } from "@/lib/receipt";
+import { buildBrandedReceiptHtml, buildReceiptText, toReceiptData } from "@/lib/receipt";
 import { isAdminAuthed } from "@/lib/admin-auth";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
+import { hasOrderLookupAccess, ORDER_LOOKUP_COOKIE } from "@/lib/order-lookup-access";
 
 type Props = { params: Promise<{ orderNumber: string }> };
 
@@ -18,7 +19,11 @@ export async function POST(req: Request, { params }: Props) {
   const order = await db.getOrderByNumber(orderNumber);
   const cookieStore = await cookies();
   const accessToken = cookieStore.get(orderAccessCookieName(orderNumber))?.value;
-  if (!hasOrderAccess(order, accessToken, await isAdminAuthed())) {
+  const lookupToken = cookieStore.get(ORDER_LOOKUP_COOKIE)?.value;
+  if (
+    !hasOrderAccess(order, accessToken, await isAdminAuthed()) &&
+    !(order && hasOrderLookupAccess(order, lookupToken))
+  ) {
     return NextResponse.json({ ok: false, error: "Receipt unavailable." }, { status: 404 });
   }
 
@@ -41,10 +46,12 @@ export async function POST(req: Request, { params }: Props) {
   }
 
   try {
+    const receipt = toReceiptData(order);
     await provider.send({
       to: email,
-      subject: `Receipt for Exuma Yacht Club order ${order.orderNumber}`,
-      html: buildReceiptHtml(toReceiptData(order)),
+      subject: `Your Exuma Yacht Club Shop receipt — ${order.orderNumber}`,
+      html: buildBrandedReceiptHtml(receipt),
+      text: buildReceiptText(receipt),
       replyTo: order.email,
     });
     return NextResponse.json({ ok: true });

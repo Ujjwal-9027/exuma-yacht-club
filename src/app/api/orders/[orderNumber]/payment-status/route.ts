@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { isAdminAuthed } from "@/lib/admin-auth";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
+import { hasOrderLookupAccess, ORDER_LOOKUP_COOKIE } from "@/lib/order-lookup-access";
 import Stripe from "stripe";
 import { confirmStripePayment } from "@/lib/payments/stripe-confirmation";
 
@@ -20,7 +21,11 @@ export async function GET(
   let order = await db.getOrderByNumber(orderNumber);
   const cookieStore = await cookies();
   const token = cookieStore.get(orderAccessCookieName(orderNumber))?.value;
-  if (!hasOrderAccess(order, token, await isAdminAuthed())) {
+  const lookupToken = cookieStore.get(ORDER_LOOKUP_COOKIE)?.value;
+  if (
+    !hasOrderAccess(order, token, await isAdminAuthed()) &&
+    !(order && hasOrderLookupAccess(order, lookupToken))
+  ) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }
 

@@ -16,6 +16,7 @@ import {
   getProductImages,
 } from "@/lib/product-utils";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { getPaymentProvider } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product || !product.active) notFound();
+  const paymentProvider = getPaymentProvider();
 
   const all = await getActiveProducts();
   const related = all.filter((p) => p.slug !== product.slug).slice(0, 4);
@@ -202,8 +204,9 @@ export default async function ProductPage({ params }: Props) {
                     className="mt-0.5 h-4 w-4 shrink-0 text-gold-600"
                     aria-hidden="true"
                   />
-                  Orders placed online are collected and paid for at the marina
-                  gift shop on Queen&apos;s Highway, George Town.
+                  {paymentProvider.id === "manual"
+                    ? "Orders placed online are collected and paid for at the marina gift shop on Queen's Highway, George Town."
+                    : "Order online for pickup and pay securely during checkout."}
                 </p>
                 <p className="flex items-start gap-3 text-sm leading-relaxed text-ink-500">
                   <Truck

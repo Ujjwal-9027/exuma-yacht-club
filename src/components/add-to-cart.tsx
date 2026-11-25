@@ -39,6 +39,8 @@ export function AddToCart({ product }: { product: Product }) {
         item.size === size &&
         item.color === color,
     )?.qty ?? 0;
+  const remainingStock =
+    stockLimit === null ? null : Math.max(0, stockLimit - cartQty);
 
   function showStockError() {
     setStockError(true);
@@ -200,7 +202,9 @@ export function AddToCart({ product }: { product: Product }) {
         >
           {outOfStock
             ? "Out of stock. We'll restock soon."
-            : `Only ${stockLimit} ${stockLimit === 1 ? "unit is" : "units are"} available.`}
+            : remainingStock === 0
+              ? `You've added all ${stockLimit} available ${stockLimit === 1 ? "unit" : "units"} to your cart.`
+              : `Only ${remainingStock} more ${remainingStock === 1 ? "unit" : "units"} ${remainingStock === 1 ? "is" : "are"} available to add.`}
         </p>
       )}
 

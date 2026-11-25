@@ -269,6 +269,8 @@ export async function POST(req: Request) {
             color: i.color,
           })),
           totalCents,
+          taxCents: quote.taxCents,
+          additionalFeeCents: quote.additionalFeeCents,
           currency: "USD",
           customer: { name: customerName, email, phone: phone || null },
           fulfillment,
@@ -310,6 +312,7 @@ export async function POST(req: Request) {
             status: "pending",
             paymentMethod: checkout.paymentMethod,
             paymentStatus: checkout.paymentStatus,
+            inventoryReservationStatus: checkout.paymentStatus === "paid" ? "committed" : "reserved",
             paymentProviderOrderId: checkout.paymentProviderOrderId ?? null,
             customerAccessTokenHash: hashOrderAccessToken(accessToken),
           });

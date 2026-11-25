@@ -134,6 +134,7 @@ export type Order = {
   status: string;
   paymentMethod: string;
   paymentStatus: string;
+  inventoryReservationStatus?: "reserved" | "committed" | "released";
   paymentProviderOrderId?: string | null;
   paymentReference?: string | null;
   paymentDate?: Date | null;

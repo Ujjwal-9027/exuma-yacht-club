@@ -3,10 +3,10 @@
  * ────────────────────────────────────────────────────────────────────────
  * The store talks to payments ONLY through the PaymentProvider interface.
  * The default provider is "manual": the order is recorded as pay-at-pickup
- * and no online payment is taken. To enable a real gateway, implement the
- * interface below and select it via the PAYMENT_PROVIDER env var.
+ * and no online payment is taken. Online providers process payment during
+ * checkout and are selected via the PAYMENT_PROVIDER env var.
  *
- * Hosted gateways are selected server-side using PAYMENT_PROVIDER.
+ * Payment gateways are selected server-side using PAYMENT_PROVIDER.
  */
 
 import { paypalProvider } from "@/lib/payments/paypal";
@@ -15,6 +15,8 @@ export type CheckoutInput = {
   orderNumber: string;
   items: { name: string; qty: number; priceCents: number; size?: string | null; color?: string | null }[];
   totalCents: number;
+  taxCents?: number;
+  additionalFeeCents?: number;
   currency: string;
   customer: { name: string; email: string; phone: string | null };
   fulfillment: "pickup" | "ship";
@@ -24,7 +26,7 @@ export type CheckoutInput = {
 export type CheckoutResult = {
   paymentMethod: string;
   paymentStatus: "unpaid" | "paid" | "pending";
-  /** Set when the customer must be redirected to a hosted checkout page. */
+  /** Set when the customer must be redirected to a provider-hosted page. */
   redirectUrl?: string;
   /** Provider-side order identifier used to validate payment capture. */
   paymentProviderOrderId?: string;
@@ -55,7 +57,54 @@ const stripeProvider: PaymentProvider = {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (!secretKey) throw new Error("Stripe is not configured on the server.");
     const appUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-    const stripe = new Stripe(secretKey);
+    const stripe = new Stripe(secretKey, { apiVersion: "2026-11-18.endive" });
+    if (!Number.isSafeInteger(input.totalCents) || input.totalCents < 1) {
+      throw new Error("Stripe requires a valid order total.");
+    }
+    const lineItems = [
+      ...input.items.map((item) => ({
+        quantity: item.qty,
+        price_data: {
+          currency: input.currency.toLowerCase(),
+          unit_amount: item.priceCents,
+          product_data: {
+            name: item.name,
+            description: [item.size, item.color].filter(Boolean).join(" · ") || undefined,
+          },
+        },
+      })),
+      ...(input.shippingFeeCents > 0 ? [{
+        quantity: 1,
+        price_data: {
+          currency: input.currency.toLowerCase(),
+          unit_amount: input.shippingFeeCents,
+          product_data: { name: "Shipping" },
+        },
+      }] : []),
+      ...((input.taxCents ?? 0) > 0 ? [{
+        quantity: 1,
+        price_data: {
+          currency: input.currency.toLowerCase(),
+          unit_amount: input.taxCents ?? 0,
+          product_data: { name: "Tax" },
+        },
+      }] : []),
+      ...((input.additionalFeeCents ?? 0) > 0 ? [{
+        quantity: 1,
+        price_data: {
+          currency: input.currency.toLowerCase(),
+          unit_amount: input.additionalFeeCents ?? 0,
+          product_data: { name: "Additional fee" },
+        },
+      }] : []),
+    ];
+    const checkoutTotalCents = lineItems.reduce(
+      (total, item) => total + item.quantity * item.price_data.unit_amount,
+      0,
+    );
+    if (checkoutTotalCents !== input.totalCents) {
+      throw new Error("Stripe line items do not match the verified order total.");
+    }
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: input.customer.email,
@@ -64,34 +113,17 @@ const stripeProvider: PaymentProvider = {
         orderNumber: input.orderNumber,
         customerName: input.customer.name,
       },
-      line_items: [
-        ...input.items.map((item) => ({
-          quantity: item.qty,
-          price_data: {
-            currency: input.currency.toLowerCase(),
-            unit_amount: item.priceCents,
-            product_data: {
-              name: item.name,
-              description: [item.size, item.color].filter(Boolean).join(" · ") || undefined,
-            },
-          },
-        })),
-        ...(input.fulfillment === "ship" && input.shippingFeeCents > 0
-          ? [{
-              quantity: 1,
-              price_data: {
-                currency: input.currency.toLowerCase(),
-                unit_amount: input.shippingFeeCents,
-                product_data: { name: "Shipping" },
-              },
-            }]
-          : []),
-      ],
-      success_url: `${appUrl}/order/${encodeURIComponent(input.orderNumber)}?payment=success`,
-      cancel_url: `${appUrl}/checkout?payment=cancelled`,
-    });
+      line_items: lineItems,
+      success_url: `${appUrl}/order/${encodeURIComponent(input.orderNumber)}?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}/checkout/cancelled?order=${encodeURIComponent(input.orderNumber)}`,
+    }, { idempotencyKey: `eyc-checkout-${input.orderNumber}` });
     if (!session.url) throw new Error("Stripe did not return a Checkout URL.");
-    return { paymentMethod: "stripe", paymentStatus: "pending", redirectUrl: session.url };
+    return {
+      paymentMethod: "stripe",
+      paymentStatus: "pending",
+      redirectUrl: session.url,
+      paymentProviderOrderId: session.id,
+    };
   },
 };
 

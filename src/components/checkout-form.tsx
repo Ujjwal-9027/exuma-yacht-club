@@ -26,6 +26,7 @@ export function CheckoutForm({
 }) {
   const demoPaymentsEnabled =
     paymentProvider === "manual" && process.env.NODE_ENV !== "production";
+  const onlinePaymentEnabled = paymentProvider === "stripe" || paymentProvider === "paypal";
   const router = useRouter();
   const { items, clear, hydrated } = useCart();
   const { lines, subtotal, error: catalogError } = useCartLines();
@@ -271,10 +272,9 @@ export function CheckoutForm({
         );
         return;
       }
-      // When a real payment gateway is configured it may return a hosted
-      // checkout URL; the default "manual" provider never does.
+      // Hosted gateways return a secure payment URL. The default "manual"
+      // provider never redirects.
       if (body.redirectUrl) {
-        if (paymentProvider !== "paypal") clear();
         window.location.href = body.redirectUrl;
         return;
       }
@@ -712,7 +712,7 @@ export function CheckoutForm({
               : paymentProvider === "paypal"
                 ? "Pay securely through PayPal. Your payment is confirmed by PayPal before your order is marked paid."
                 : paymentProvider === "stripe"
-                  ? "Pay securely through Stripe. Your payment is confirmed by Stripe before your order is marked paid."
+                  ? "You’ll continue to Stripe’s secure checkout page. Your order is marked paid only after Stripe confirms payment."
                   : "Payment is arranged at pickup; no online payment is taken."}{" "}
             Delivery fees are calculated from your address.{" "}
             <Link
@@ -723,7 +723,6 @@ export function CheckoutForm({
             </Link>
           </p>
         </div>
-
         {status === "error" && (
           <div
             role="alert"
@@ -789,7 +788,7 @@ export function CheckoutForm({
                 : paymentProvider === "paypal"
                   ? "Continue to PayPal"
                   : paymentProvider === "stripe"
-                    ? "Continue to secure checkout"
+                    ? "Pay Now"
                     : "Place order"}
             </button>
           )}
@@ -878,7 +877,7 @@ export function CheckoutForm({
               <div className="flex justify-between border-t border-sand-200 pt-3">
                 <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-navy-900">
                   {fulfillment === "pickup"
-                    ? "Total due at pickup"
+                    ? onlinePaymentEnabled ? "Total due now" : "Total due at pickup"
                     : "Order total"}
                 </span>
                 <span className="font-display text-xl text-navy-900">

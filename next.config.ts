@@ -7,12 +7,12 @@ import type { NextConfig } from "next";
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://www.paypal.com https://*.paypal.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://js.stripe.com https://www.paypal.com https://*.paypal.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://www.paypal.com https://*.paypal.com",
-  "frame-src https://www.google.com https://maps.google.com https://www.paypal.com https://*.paypal.com",
+  "connect-src 'self' https://js.stripe.com https://api.stripe.com https://www.paypal.com https://*.paypal.com",
+  "frame-src https://www.google.com https://maps.google.com https://js.stripe.com https://*.stripe.com https://www.paypal.com https://*.paypal.com",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",

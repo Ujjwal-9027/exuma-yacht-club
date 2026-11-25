@@ -11,6 +11,7 @@ import { ButtonLink, Container } from "@/components/ui";
 import { ReceiptActions } from "@/components/receipt-actions";
 import { OrderAccessForm } from "@/components/order-access-form";
 import { ClearPaidOrderCart } from "@/components/clear-paid-order-cart";
+import { PaymentStatusCheck } from "@/components/payment-status-check";
 import { PAYMENT_REFERENCE_PLACEHOLDER, toReceiptData } from "@/lib/receipt";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
 
@@ -46,7 +47,7 @@ export default async function OrderPage({ params }: Props) {
   return (
     <section className="py-14 lg:py-20">
       <Container className="max-w-4xl">
-        {order.paymentMethod === "paypal" && order.paymentStatus === "paid" && (
+        {order.paymentStatus === "paid" && (
           <ClearPaidOrderCart />
         )}
         <div className="border border-sand-300 bg-white p-7 sm:p-12">
@@ -57,11 +58,14 @@ export default async function OrderPage({ params }: Props) {
           />
           <p className="overline-label mt-6">Order {order.orderNumber}</p>
           <h1 className="mt-3 font-display text-3xl leading-tight text-navy-900 sm:text-4xl">
-            Thank you, {order.customerName.split(" ")[0]} — your order is in.
+            {order.paymentMethod === "stripe" && order.paymentStatus === "paid"
+              ? "Thank You for Your Order!"
+              : `Thank you, ${order.customerName.split(" ")[0]} — your order is in.`}
           </h1>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-500">
-            We&apos;ve received your order and will confirm it shortly by email
-            at{" "}
+            {order.paymentStatus === "paid"
+              ? "Your payment is complete. Order details and updates will be sent to "
+              : "We’ve received your order and will send an update to "}
             <span className="font-semibold text-navy-900">{order.email}</span>.
             {order.paymentMethod === "at_pickup"
               ? order.fulfillment === "ship"
@@ -77,10 +81,19 @@ export default async function OrderPage({ params }: Props) {
                       : "Your PayPal payment has not been confirmed. You can return to checkout and try again."
                     : order.paymentMethod === "stripe"
                       ? order.paymentStatus === "paid"
-                        ? "Your Stripe payment was confirmed."
+                        ? ""
                         : "Your Stripe payment is being confirmed."
                       : "Your order is being processed."}
           </p>
+
+          {order.paymentMethod === "stripe" && (
+            <PaymentStatusCheck
+              orderNumber={order.orderNumber}
+              initialStatus={order.paymentStatus}
+              amountCents={order.totalCents}
+              currency={order.currency}
+            />
+          )}
 
           <div className="mt-10 border-t border-sand-200 pt-8">
             <h2 className="font-display text-xl text-navy-900">
@@ -123,8 +136,12 @@ export default async function OrderPage({ params }: Props) {
             </ul>
             <div className="mt-6 flex justify-between border-t border-sand-200 pt-5">
               <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-navy-900">
-                {order.fulfillment === "ship"
+                  {order.paymentStatus === "paid"
+                    ? "Amount paid"
+                    : order.fulfillment === "ship"
                   ? "Order total"
+                  : order.paymentMethod === "stripe" || order.paymentMethod === "paypal"
+                    ? "Total due now"
                   : "Total due at pickup"}
               </span>
               <span className="font-display text-xl text-navy-900">
@@ -137,7 +154,9 @@ export default async function OrderPage({ params }: Props) {
                   Status
                 </dt>
                 <dd className="mt-1 text-ink-700">
-                  {STATUS_LABELS[order.status] ?? order.status}
+                  {order.paymentStatus === "paid" && order.status === "pending"
+                    ? "Payment complete — preparing your order"
+                    : STATUS_LABELS[order.status] ?? order.status}
                 </dd>
               </div>
               <div>
@@ -166,7 +185,7 @@ export default async function OrderPage({ params }: Props) {
                         : order.paymentMethod === "paypal"
                           ? "PayPal"
                           : order.paymentMethod === "stripe"
-                            ? "Stripe"
+                            ? order.paymentStatus === "paid" ? "Paid with Stripe" : "Stripe"
                             : order.paymentMethod}
                 </dd>
               </div>

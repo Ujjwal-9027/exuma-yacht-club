@@ -281,6 +281,9 @@ export async function updateOrderDetailsAction(
     trackingUrl,
     cancellationReason: status === "cancelled" ? cancellationReason : null,
   });
+  if (status === "cancelled" && previousStatus !== "cancelled") {
+    await db.restockCancelledOrder(existing.orderNumber);
+  }
   if (statusChanged || cancellationReasonChanged) {
     await db.addOrderActivity({
       id: randomUUID(),

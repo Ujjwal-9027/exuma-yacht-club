@@ -361,6 +361,7 @@ export const db = {
       { orderNumber, paymentStatus: { $ne: "paid" }, paymentMethod },
       { $set: {
         paymentStatus: "paid",
+        inventoryReservationStatus: "committed",
         paymentReference: fields.paymentReference,
         amountPaidCents: fields.amountPaidCents,
         outstandingBalanceCents: 0,
@@ -382,6 +383,71 @@ export const db = {
       actor: paymentMethod === "paypal" ? "PayPal" : "Stripe",
       createdAt: fields.paymentDate,
     });
+    return stripMongoId(order);
+  },
+  async releaseOrderInventoryForPaymentFailure(
+    orderNumber: string,
+    paymentReference?: string,
+  ): Promise<Order | null> {
+    const orders = await collection<Order>("orders");
+    const result = await orders.updateOne(
+      {
+        orderNumber,
+        paymentMethod: "stripe",
+        paymentStatus: { $ne: "paid" },
+        inventoryReservationStatus: { $nin: ["released", "committed"] },
+      },
+      {
+        $set: {
+          paymentStatus: "failed",
+          inventoryReservationStatus: "released",
+          ...(paymentReference ? { paymentReference } : {}),
+          updatedAt: new Date(),
+        },
+      },
+    );
+    const order = await orders.findOne({ orderNumber });
+    if (!order) return null;
+    if (result.modifiedCount === 1) {
+      for (const item of order.items) {
+        await db.releaseProductStock(item.slug, item.qty, item.size, item.color);
+      }
+      await db.addOrderActivity({
+        id: `inventory-released:${orderNumber}`,
+        orderId: order.id,
+        orderNumber,
+        kind: "payment_failed",
+        description: "Reserved inventory was released after Stripe checkout was cancelled or expired.",
+        actor: "System",
+      });
+    }
+    return stripMongoId(order);
+  },
+  async restockCancelledOrder(orderNumber: string): Promise<Order | null> {
+    const orders = await collection<Order>("orders");
+    const result = await orders.updateOne(
+      {
+        orderNumber,
+        fulfillmentStatus: "cancelled",
+        inventoryReservationStatus: { $nin: ["released"] },
+      },
+      { $set: { inventoryReservationStatus: "released", updatedAt: new Date() } },
+    );
+    const order = await orders.findOne({ orderNumber });
+    if (!order) return null;
+    if (result.modifiedCount === 1) {
+      for (const item of order.items) {
+        await db.releaseProductStock(item.slug, item.qty, item.size, item.color);
+      }
+      await db.addOrderActivity({
+        id: `inventory-restocked:${orderNumber}`,
+        orderId: order.id,
+        orderNumber,
+        kind: "fulfillment_updated",
+        description: "Inventory was restocked after the order was cancelled.",
+        actor: "System",
+      });
+    }
     return stripMongoId(order);
   },
   async markOrderPaymentFailed(orderNumber: string, fields: {

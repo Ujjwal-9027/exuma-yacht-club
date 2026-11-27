@@ -95,6 +95,7 @@ export async function POST(req: Request) {
         : null;
     const shippingAddress: ShippingAddress | null = rawAddress
       ? {
+        recipientName: clean(rawAddress.recipientName, 120),
           addressLine1: clean(rawAddress.addressLine1, 160),
           addressLine2: clean(rawAddress.addressLine2, 160) || null,
           city: clean(rawAddress.city, 100),
@@ -125,6 +126,12 @@ export async function POST(req: Request) {
     if (fulfillment === "ship" && !isCompleteShippingAddress(shippingAddress)) {
       return NextResponse.json(
         { ok: false, error: "Please provide your complete shipping address." },
+        { status: 400 },
+      );
+    }
+    if (fulfillment === "ship" && !shippingAddress?.recipientName) {
+      return NextResponse.json(
+        { ok: false, error: "Please provide the shipping recipient's name." },
         { status: 400 },
       );
     }

@@ -89,11 +89,19 @@ export const policies: Record<string, PolicyContent> = {
         blocks: [
           {
             type: "paragraph",
-            text: "A review of the website source found no analytics or advertising tags and no newsletter signup. The shopping cart uses browser local storage, rather than an analytics cookie. An essential, HTTP-only cookie is used for administrator sign-in.",
+            text: "Analytics is disabled by default. If the owner enables the optional Google Analytics 4 integration for the approved production deployment, it can record page views, paid-order purchase details, enquiry type and outbound booking-link clicks only after you enable Analytics Cookies. A booking-link click does not confirm a completed reservation. The integration uses an owner-provided measurement ID. Google may set analytics cookies when enabled; their exact names and retention depend on the configured Google service and must be confirmed against the production configuration.",
           },
           {
             type: "paragraph",
-            text: "Some pages embed Google Maps. Loading an embedded map may send connection and device information to Google, and Google's own technologies may operate under its terms. We do not control those technologies. The site's production configuration should be reviewed if analytics or other tracking is added.",
+            text: "Embedded Google Maps are not loaded unless you enable Functional Cookies. When a map is loaded, Google receives connection and device information and may use its own cookies or storage under its terms. Google controls the names and retention of any such cookies; confirm them against Google's current documentation and the deployed embed before publication.",
+          },
+          {
+            type: "paragraph",
+            text: "The first-party cookie eyc_cookie_consent records your essential/functional/analytics choices, the consent policy version and decision time. It is HTTP-only, is used only to remember your privacy choice, and expires after 183 days by default; the site owner may configure a different period. Essential first-party HTTP-only cookies also support administrator sign-in (eyc_admin, 12 hours), customer order access (eyc_order_<orderNumber>, 30 days) and verified order lookup (eyc_orders_lookup, 30 days). These cookies support security and requested site functions, not advertising.",
+          },
+          {
+            type: "paragraph",
+            text: "The shopping cart is stored in browser local storage as eyc-cart-v1, not as a cookie, and remains until you clear browser storage. You can change or withdraw optional consent at any time using Cookie Preferences in the site footer. Rejecting optional cookies does not disable the cart or checkout. The site does not currently use a Meta Pixel, a Google Tag Manager container, or marketing/advertising pixels.",
           },
         ],
       },

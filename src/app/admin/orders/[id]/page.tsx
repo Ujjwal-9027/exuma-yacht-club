@@ -20,9 +20,11 @@ import {
   PrintOrderButton,
   ResendConfirmationForm,
 } from "@/components/admin-order-controls";
+import { updateOrderShippingAddressAction } from "@/app/admin/actions";
 import { db } from "@/db";
 import type { Order, OrderActivity, Product } from "@/db/schema";
 import { formatDate, formatMoney } from "@/lib/format";
+import { getPirateShipAddressIssues } from "@/lib/pirate-ship-export";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -170,11 +172,14 @@ const actionMessages: Record<string, string> = {
     "Enter a valid HTTP or HTTPS tracking URL no longer than 2,048 characters.",
   "fulfilment-conflict":
     "This order changed while you were editing it. Review the latest details and try again.",
+  "shipping-address":
+    "Enter a complete shipping address, including the shipping recipient, before saving.",
 };
 
 const noticeMessages: Record<string, string> = {
   "fulfilment-saved": "Fulfilment changes saved.",
   "confirmation-sent": "The email provider confirmed the confirmation email was sent.",
+  "shipping-address-saved": "Shipping address saved.",
 };
 
 export default async function AdminOrderDetailPage({
@@ -199,7 +204,7 @@ export default async function AdminOrderDetailPage({
   const productBySlug = new Map(products.map((product) => [product.slug, product]));
   const addressLines = order.shippingAddress
     ? [
-        order.customerName,
+        order.shippingAddress.recipientName,
         order.shippingAddress.addressLine1,
         order.shippingAddress.addressLine2,
         [
@@ -589,7 +594,7 @@ export default async function AdminOrderDetailPage({
                     {order.shippingAddress ? (
                       <address className="mt-3 space-y-1 break-words text-sm leading-relaxed text-ink-700 not-italic">
                         <p className="font-semibold text-navy-900">
-                          {order.customerName}
+                          {order.shippingAddress.recipientName || "Recipient not recorded"}
                         </p>
                         <p>{order.shippingAddress.addressLine1}</p>
                         {order.shippingAddress.addressLine2 && (
@@ -611,6 +616,99 @@ export default async function AdminOrderDetailPage({
                         No shipping address was recorded for this order.
                       </p>
                     )}
+                    <p className="mt-4 border-t border-sand-200 pt-3 text-xs text-ink-600">
+                      Pirate Ship export:{" "}
+                      {order.pirateShipLastExportedAt
+                        ? `Exported ${formatDateTime(order.pirateShipLastExportedAt)}`
+                        : "Not exported"}
+                    </p>
+                  </div>
+                  <div className="mt-4 border-t border-sand-200 pt-4">
+                    <h4 className={labelClass}>Correct shipping address</h4>
+                    {order.shippingAddress &&
+                      getPirateShipAddressIssues(order.shippingAddress).length > 0 && (
+                        <p className="mt-2 text-xs text-[#8f3526]">
+                          Missing or invalid: {getPirateShipAddressIssues(order.shippingAddress).join(", ")}.
+                        </p>
+                      )}
+                    <form
+                      action={updateOrderShippingAddressAction.bind(null, order.id)}
+                      className="mt-3 grid gap-3 sm:grid-cols-2"
+                    >
+                      <label className="text-xs text-ink-600 sm:col-span-2">
+                        Shipping recipient
+                        <input
+                          name="recipientName"
+                          required
+                          maxLength={120}
+                          defaultValue={order.shippingAddress?.recipientName ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <label className="text-xs text-ink-600 sm:col-span-2">
+                        Address Line 1
+                        <input
+                          name="addressLine1"
+                          required
+                          maxLength={160}
+                          defaultValue={order.shippingAddress?.addressLine1 ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <label className="text-xs text-ink-600 sm:col-span-2">
+                        Address Line 2
+                        <input
+                          name="addressLine2"
+                          maxLength={160}
+                          defaultValue={order.shippingAddress?.addressLine2 ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <label className="text-xs text-ink-600">
+                        City
+                        <input
+                          name="city"
+                          required
+                          maxLength={100}
+                          defaultValue={order.shippingAddress?.city ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <label className="text-xs text-ink-600">
+                        State / Province
+                        <input
+                          name="region"
+                          maxLength={100}
+                          defaultValue={order.shippingAddress?.region ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <label className="text-xs text-ink-600">
+                        ZIP / Postal code
+                        <input
+                          name="postalCode"
+                          maxLength={30}
+                          defaultValue={order.shippingAddress?.postalCode ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <label className="text-xs text-ink-600">
+                        Country
+                        <input
+                          name="country"
+                          required
+                          maxLength={100}
+                          defaultValue={order.shippingAddress?.country ?? ""}
+                          className="field mt-1"
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        className="border border-navy-900 px-4 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-navy-900 transition-colors hover:bg-navy-900 hover:text-ivory-50 sm:col-span-2"
+                      >
+                        Save shipping address
+                      </button>
+                    </form>
                   </div>
                   {(order.shippingCarrier ||
                     order.trackingNumber ||

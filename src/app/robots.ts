@@ -1,13 +1,9 @@
 import type { MetadataRoute } from "next";
 import { site } from "@/lib/site";
+import { isPublicIndexingEnabled } from "@/lib/seo-policy";
 
 export default function robots(): MetadataRoute.Robots {
-  const isPublicProduction =
-    process.env.NODE_ENV === "production" &&
-    process.env.VERCEL_ENV !== "preview" &&
-    process.env.ALLOW_SEARCH_INDEXING === "true";
-
-  if (!isPublicProduction) {
+  if (!isPublicIndexingEnabled()) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
 
@@ -16,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/cart", "/checkout", "/order", "/api", "/admin"],
+        disallow: ["/api"],
       },
     ],
     sitemap: `${site.url}/sitemap.xml`,

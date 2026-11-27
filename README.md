@@ -34,10 +34,13 @@ Set the values in `.env.local` before using database-backed routes. Keep this fi
 | `PAYMENT_PROVIDER` | `manual`, `paypal`, or `stripe`; defaults to `manual`. |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | Server-side PayPal REST API credentials. Never expose these to the browser. |
 | `PAYPAL_ENVIRONMENT` | `sandbox` (default) or `live`; use sandbox credentials with `sandbox`. |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name used by the Next.js image loader. Required for pages to resolve migrated images from Cloudinary. |
 | `GOOGLE_MAPS_API_KEY` | Server-side Google Maps Geocoding API key. Required to verify Miami Beach delivery addresses. |
 | `WAREHOUSE_LATITUDE`, `WAREHOUSE_LONGITUDE` | Private server-side coordinates used only for delivery distance calculations. |
 | `FREE_DELIVERY_RADIUS_MILES` | Server-side complimentary delivery radius; set to `3`. |
+| `ALLOW_SEARCH_INDEXING` | Must remain `false` until launch approval; indexing also requires a production Vercel deployment. |
+| `COOKIE_CONSENT_MAX_AGE_DAYS` | Optional saved-consent lifetime in days; defaults to 183 days (approximately six months), with a maximum of 730 days. |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional owner-provided Search Console / Bing verification tokens. |
+| `NEXT_PUBLIC_GA4_MEASUREMENT_ID`, `NEXT_PUBLIC_ANALYTICS_ENABLED` | Optional GA4 setup; analytics stays off unless explicitly enabled in approved production. |
 
 Never commit real credentials. `.env.example` contains placeholders only.
 
@@ -82,5 +85,8 @@ npm start
 
 - Demo payments are accepted only outside production. The current payment adapter records manual orders as unpaid; integrate and verify a real payment provider before accepting online payments.
 - Customer order pages and receipt delivery require an order-specific HttpOnly credential or an authenticated admin session. Customers who lose their checkout cookie can verify with a one-time code sent to the original order email.
-- Admin product image uploads write to `public/uploads/products` on the application filesystem. No deployment manifest is present in this repository. For Vercel/serverless deployments, move uploads to durable object storage; function-local files are not persistent or shared across instances.
+- Admin product image uploads are stored in MongoDB's `product_images` collection and served through an authenticated upload workflow and public image route. Back up the database and verify the configured MongoDB deployment's capacity and retention.
+- Search indexing is disabled by default. Enable `ALLOW_SEARCH_INDEXING=true` only on the approved Vercel production deployment; preview deployments remain `noindex`. Do not add verification tokens or a GA4 measurement ID until supplied by the site owner.
+- Cookie preferences are stored in the first-party, HttpOnly `eyc_cookie_consent` cookie. Optional Google Analytics loads only after analytics consent, and embedded Google Maps load only after functional consent. The footer's Cookie Preferences control reopens the preference center.
+- The sitemap includes active products from MongoDB and public static routes. Confirm the production sitemap, canonical URLs, security headers, and Search Console / Bing setup after launch approval. Open Graph and Twitter cards share one social image to avoid duplicate assets.
 - Configure all required environment variables in the deployment platform, run `npm run build`, and deploy with a Node.js-compatible Next.js host. Do not deploy `.env.local`.

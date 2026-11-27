@@ -1,20 +1,14 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import { ButtonLink, Container, PageHero } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "About",
-  description:
-    "Discover Exuma Yacht Club Resort and Marina on Elizabeth Harbour in George Town, Great Exuma, with dockage, accommodation, a gift shop and waterfront dining planned for December 2026.",
-  alternates: { canonical: "/about" },
-  openGraph: {
-    title: "About · Exuma Yacht Club",
-    description: "The club, the marina and the harbour town we call home.",
-    images: [getPublicAssetPath("/images/about-hero.jpg")],
-  },
-};
+  description: "Discover Exuma Yacht Club Resort and Marina on Elizabeth Harbour in George Town, Great Exuma, with dockage, accommodation, a gift shop and waterfront dining planned for December 2026.",
+  path: "/about",
+});
 
 const aboutSections = [
   {

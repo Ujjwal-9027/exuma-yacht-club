@@ -16,6 +16,7 @@ import { PAYMENT_REFERENCE_PLACEHOLDER, toReceiptData } from "@/lib/receipt";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
 import { hasOrderLookupAccess, ORDER_LOOKUP_COOKIE } from "@/lib/order-lookup-access";
 import { getCarrierTrackingUrl } from "@/lib/shipping-tracking";
+import { PurchaseConversion } from "@/components/google-analytics";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -59,7 +60,20 @@ export default async function OrderPage({ params }: Props) {
     <section className="py-14 lg:py-20">
       <Container className="max-w-4xl">
         {order.paymentStatus === "paid" && (
-          <ClearPaidOrderCart />
+          <>
+            <ClearPaidOrderCart />
+            <PurchaseConversion
+              orderNumber={order.orderNumber}
+              amountCents={order.totalCents}
+              currency={order.currency}
+              items={order.items.map((item) => ({
+                slug: item.slug,
+                name: item.name,
+                priceCents: item.priceCents,
+                qty: item.qty,
+              }))}
+            />
+          </>
         )}
         <div className="border border-sand-300 bg-white p-7 sm:p-12">
           <CheckCircle2

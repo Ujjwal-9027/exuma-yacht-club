@@ -144,6 +144,7 @@ describe("POST orders customer credential", () => {
         phone: "3055550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "100 Main St",
           addressLine2: "",
           city: "New York",
@@ -164,10 +165,44 @@ describe("POST orders customer credential", () => {
     const paymentInput = mocks.createCheckout.mock.calls.at(-1)?.[0];
 
     expect(response.status).toBe(200);
+    expect(savedOrder.shippingAddress).toEqual(expect.objectContaining({
+      recipientName: "Shipping Recipient",
+      addressLine1: "100 Main St",
+    }));
     expect(savedOrder.shippingFeeCents).toBe(800);
     expect(savedOrder.freeDeliveryEligible).toBe(false);
     expect(savedOrder.totalCents).toBe(3300);
     expect(paymentInput.totalCents).toBe(3300);
+  });
+
+  it("rejects shipping orders without a separate shipping recipient name", async () => {
+    const request = new Request("https://example.test/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        customerName: "Billing Customer",
+        email: "customer@example.com",
+        phone: "3055550100",
+        fulfillment: "ship",
+        shippingAddress: {
+          addressLine1: "100 Main St",
+          addressLine2: "",
+          city: "Miami Beach",
+          region: "FL",
+          postalCode: "33140",
+          country: "United States",
+        },
+        items: [{ slug: product.slug, qty: 1 }],
+      }),
+    });
+
+    const response = await POST(request);
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.error).toContain("shipping recipient");
+    expect(mocks.createCheckout).not.toHaveBeenCalled();
+    expect(mocks.createOrder).not.toHaveBeenCalled();
   });
 
   it("revalidates free local delivery before creating the payment session", async () => {
@@ -188,6 +223,7 @@ describe("POST orders customer credential", () => {
         phone: "3055550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "100 Main St",
           addressLine2: "",
           city: "Miami Beach",
@@ -238,6 +274,7 @@ describe("POST orders customer credential", () => {
         phone: "3055550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "100 Main St",
           addressLine2: "",
           city: "Miami Beach",
@@ -277,6 +314,7 @@ describe("POST orders customer credential", () => {
         phone: "3055550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "100 Main St",
           addressLine2: "",
           city: "Miami Beach",
@@ -316,6 +354,7 @@ describe("POST orders customer credential", () => {
         phone: "3055550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "100 Main St",
           addressLine2: "",
           city: "Miami Beach",
@@ -353,6 +392,7 @@ describe("POST orders customer credential", () => {
         phone: "5550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "10 King Street",
           addressLine2: "",
           city: "London",
@@ -394,6 +434,7 @@ describe("POST orders customer credential", () => {
         phone: "5550100",
         fulfillment: "ship",
         shippingAddress: {
+          recipientName: "Shipping Recipient",
           addressLine1: "10 King Street",
           addressLine2: "",
           city: "London",

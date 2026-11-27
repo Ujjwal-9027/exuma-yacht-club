@@ -13,7 +13,8 @@ import {
   verifyPassword,
 } from "@/lib/admin-auth";
 import { EMAIL_RE, rateLimitDb } from "@/lib/server-utils";
-import type { InquiryStatus, ProductImage, ProductVariant } from "@/db/schema";
+import type { InquiryStatus, ProductImage, ProductVariant, ShippingAddress } from "@/db/schema";
+import { getPirateShipAddressIssues } from "@/lib/pirate-ship-export";
 import {
   DEFAULT_ORDER_STATUS_EMAIL_TEMPLATES,
   ORDER_STATUS_EMAIL_STATUSES,
@@ -44,6 +45,16 @@ const INQUIRY_STATUSES = z.enum([
   "archived",
 ]);
 const INQUIRY_ID = z.number().int().positive();
+const ORDER_ID = z.number().int().positive();
+const shippingAddressSchema = z.object({
+  recipientName: z.string().trim().min(1).max(120),
+  addressLine1: z.string().trim().min(1).max(160),
+  addressLine2: z.string().trim().max(160),
+  city: z.string().trim().min(1).max(100),
+  region: z.string().trim().max(100),
+  postalCode: z.string().trim().max(30),
+  country: z.string().trim().min(1).max(100),
+});
 
 export type LoginState = { error: string | null };
 export type ActionState = { error: string | null };
@@ -203,6 +214,48 @@ export async function updateOrderStatus(
     );
   }
   revalidatePath("/admin/orders");
+}
+
+export async function updateOrderShippingAddressAction(
+  id: number,
+  formData: FormData,
+): Promise<void> {
+  await assertAdmin();
+  const orderId = ORDER_ID.parse(id);
+  const order = await db.getOrderById(orderId);
+  if (!order || order.fulfillment !== "ship") {
+    redirect(`/admin/orders/${orderId}?error=shipping-address`);
+  }
+  const parsed = shippingAddressSchema.safeParse({
+    recipientName: formData.get("recipientName"),
+    addressLine1: formData.get("addressLine1"),
+    addressLine2: formData.get("addressLine2"),
+    city: formData.get("city"),
+    region: formData.get("region"),
+    postalCode: formData.get("postalCode"),
+    country: formData.get("country"),
+  });
+  if (!parsed.success) {
+    redirect(`/admin/orders/${orderId}?error=shipping-address`);
+  }
+  const address: ShippingAddress = {
+    recipientName: parsed.data.recipientName,
+    addressLine1: parsed.data.addressLine1,
+    addressLine2: parsed.data.addressLine2 || null,
+    city: parsed.data.city,
+    region: parsed.data.region || null,
+    postalCode: parsed.data.postalCode || null,
+    country: parsed.data.country,
+  };
+  if (getPirateShipAddressIssues(address).length > 0) {
+    redirect(`/admin/orders/${orderId}?error=shipping-address`);
+  }
+  if (!(await db.updateOrderShippingAddress(orderId, address))) {
+    redirect(`/admin/orders/${orderId}?error=shipping-address`);
+  }
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${orderId}`);
+  redirect(`/admin/orders/${orderId}?notice=shipping-address-saved`);
 }
 
 export async function resendOrderConfirmationAction(id: number): Promise<void> {

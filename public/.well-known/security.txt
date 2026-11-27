@@ -1,0 +1,4 @@
+Contact: mailto:info@exumayachtclub.net
+Expires: 2027-11-27T15:27:10Z
+Preferred-Languages: en
+Canonical: https://www.exumayachtclub.net/.well-known/security.txt

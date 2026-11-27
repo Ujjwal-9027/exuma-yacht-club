@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
+  BarChart3,
   ClipboardList,
   ExternalLink,
   LayoutDashboard,
@@ -18,6 +19,7 @@ const adminNav = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Products", href: "/admin/products", icon: Package },
   { label: "Orders", href: "/admin/orders", icon: ClipboardList },
+  { label: "Sales Reports", href: "/admin/reports/sales", icon: BarChart3 },
   { label: "Inquiries", href: "/admin/inquiries", icon: MessageSquare },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ] as const;

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { MapPin } from "lucide-react";
 import { site } from "@/lib/site";
 import { gettingHereContent } from "@/data/pages";
@@ -6,19 +5,15 @@ import { config, isPlaceholder } from "@/config/site";
 import { Container, PageHero, SectionHeading } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { DifferenceCardGrid } from "@/components/difference-card-grid";
+import { GoogleMapEmbed } from "@/components/google-map-embed";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Getting Here",
-  description:
-    "How to reach Exuma Yacht Club — by sea into Elizabeth Harbour (VHF 16), by air via Exuma International Airport (GGT), and by taxi to George Town.",
-  alternates: { canonical: "/getting-here" },
-  openGraph: {
-    title: "Getting Here · Exuma Yacht Club",
-    description: "By sea, by air, by taxi — three easy ways to reach the club.",
-    images: [getPublicAssetPath("/images/getting-here-hero.jpg")],
-  },
-};
+  description: "How to reach Exuma Yacht Club — by sea into Elizabeth Harbour (VHF 16), by air via Exuma International Airport (GGT), and by taxi to George Town.",
+  path: "/getting-here",
+});
 
 export default function GettingHerePage() {
   const modes = [
@@ -111,13 +106,10 @@ export default function GettingHerePage() {
             </div>
             <Reveal delay={100}>
               <div className="h-full min-h-[340px] overflow-hidden border border-sand-300 bg-white">
-                <iframe
-                  title="Map showing Exuma Yacht Club on Queen's Highway, George Town, Great Exuma"
+                <GoogleMapEmbed
                   src={site.mapsEmbed}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
+                  title="Map showing Exuma Yacht Club on Queen's Highway, George Town, Great Exuma"
                   className="h-full min-h-[340px] w-full border-0"
-                  allowFullScreen
                 />
               </div>
             </Reveal>

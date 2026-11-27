@@ -20,7 +20,7 @@ describe("robots metadata", () => {
     expect(robots()).toEqual({ rules: { userAgent: "*", disallow: "/" } });
   });
 
-  it("allows public production routes while excluding private workflows", () => {
+  it("allows crawlers to read noindex directives on private pages", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("ALLOW_SEARCH_INDEXING", "true");
@@ -29,7 +29,7 @@ describe("robots metadata", () => {
       rules: [{
         userAgent: "*",
         allow: "/",
-        disallow: ["/cart", "/checkout", "/order", "/api", "/admin"],
+        disallow: ["/api"],
       }],
     });
   });

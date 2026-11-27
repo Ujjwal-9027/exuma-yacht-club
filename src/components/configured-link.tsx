@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { isPlaceholder } from "@/config/site";
+import { trackConversion } from "@/components/google-analytics";
 
 /**
  * Renders an external booking button when the URL is configured in
@@ -55,6 +58,11 @@ export function ConfiguredBookingLink({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() =>
+        trackConversion("booking_outbound_click", {
+          booking_provider: "external",
+        })
+      }
       className={`${base} border-gold-500 bg-gold-500 text-navy-950 hover:border-gold-400 hover:bg-gold-400 ${className}`}
     >
       {label}

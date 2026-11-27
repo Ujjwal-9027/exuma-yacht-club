@@ -114,6 +114,8 @@ export type Order = {
   email: string;
   phone: string | null;
   shippingAddress?: ShippingAddress | null;
+  pirateShipLastExportedAt?: Date | null;
+  pirateShipExportCount?: number;
   fulfillment: string;
   shippingMethodId?: ShippingMethodId | null;
   shippingMethodName?: string | null;
@@ -129,6 +131,9 @@ export type Order = {
   shippingFeeCents?: number;
   amountPaidCents?: number;
   outstandingBalanceCents?: number;
+  refundCents?: number;
+  refundedAt?: Date | null;
+  refundReference?: string | null;
   totalCents: number;
   currency: string;
   status: string;
@@ -159,6 +164,7 @@ export type OrderActivityKind =
   | "tracking_updated"
   | "payment_verified"
   | "payment_failed"
+  | "refund_recorded"
   | "confirmation_email_sent"
   | "confirmation_email_failed";
 
@@ -173,12 +179,21 @@ export type OrderActivity = {
 };
 
 export type ShippingAddress = {
+  recipientName?: string | null;
   addressLine1: string;
   addressLine2: string | null;
   city: string;
   region: string | null;
   postalCode: string | null;
   country: string;
+};
+
+export type PirateShipExportBatch = {
+  id: string;
+  exportedAt: Date;
+  orderIds: number[];
+  orderNumbers: string[];
+  filename: string;
 };
 
 export type OrderStatusEmailStatus =

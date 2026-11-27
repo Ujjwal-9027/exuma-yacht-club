@@ -1,26 +1,18 @@
-import type { Metadata } from "next";
 import { PackageOpen, ShoppingBag } from "lucide-react";
 import { getActiveProducts } from "@/lib/products";
 import { ButtonLink, Container, SectionHeading } from "@/components/ui";
 import { ShopHero } from "@/components/shop-hero";
 import { ShopFilters } from "@/components/shop-filters";
 import { OrderProcessCards } from "@/components/order-process-cards";
-import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Shop — Merchandise & Gifts",
-  description:
-    "Club apparel and island essentials from the Exuma Yacht Club gift shop. Order online and collect at the marina in George Town, Exuma.",
-  alternates: { canonical: "/shop" },
-  openGraph: {
-    title: "Merchandise & Gift Shop · Exuma Yacht Club",
-    description:
-      "Club apparel and island essentials — order online and collect at the marina.",
-    images: [getPublicAssetPath("/images/Shop/hero1.jpg")],
-  },
-};
+  description: "Club apparel and island essentials from the Exuma Yacht Club gift shop. Order online and collect at the marina in George Town, Exuma.",
+  path: "/shop",
+});
 
 export default async function ShopPage({
   searchParams,

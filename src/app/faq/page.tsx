@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { faqItems } from "@/data/faq";
 import {
   ButtonLink,
@@ -9,19 +8,14 @@ import {
 import { Reveal } from "@/components/reveal";
 import { FaqAccordion } from "@/components/accordion";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
+import { JsonLd } from "@/components/json-ld";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "FAQ",
-  description:
-    "Frequently asked questions about Exuma Yacht Club — dockage, vessel sizes, fuel, rooms, dining plans, gift shop orders and getting to Exuma.",
-  alternates: { canonical: "/faq" },
-  openGraph: {
-    title: "FAQ · Exuma Yacht Club",
-    description:
-      "Answers about dockage, stays, dining, fuel and the gift shop.",
-    images: [getPublicAssetPath("/images/marina-1.jpg")],
-  },
-};
+  description: "Frequently asked questions about Exuma Yacht Club — dockage, vessel sizes, fuel, rooms, dining plans, gift shop orders and getting to Exuma.",
+  path: "/faq",
+});
 
 export default function FaqPage() {
   const faqJsonLd = {
@@ -36,10 +30,7 @@ export default function FaqPage() {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
+      <JsonLd data={faqJsonLd} />
       <PageHero
         overline="Good to Know"
         title="Frequently asked questions"

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { attractions } from "@/data/pages";
 import {
   ButtonLink,
@@ -9,19 +8,13 @@ import {
 import { Reveal } from "@/components/reveal";
 import { AttractionCardGrid } from "@/components/attraction-card-grid";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Attractions & Activities",
-  description:
-    "Local attractions around Exuma Yacht Club — swimming pigs, Stocking Island, Chat 'N' Chill, Thunderball Grotto, the Land and Sea Park and more.",
-  alternates: { canonical: "/attractions" },
-  openGraph: {
-    title: "Attractions & Activities · Exuma Yacht Club",
-    description:
-      "The best of Exuma, from the club's doorstep on Elizabeth Harbour.",
-    images: [getPublicAssetPath("/images/attraction-hero.jpg")],
-  },
-};
+  description: "Local attractions around Exuma Yacht Club — swimming pigs, Stocking Island, Chat 'N' Chill, Thunderball Grotto, the Land and Sea Park and more.",
+  path: "/attractions",
+});
 
 export default function AttractionsPage() {
   return (

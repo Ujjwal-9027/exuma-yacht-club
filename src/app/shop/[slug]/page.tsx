@@ -17,6 +17,8 @@ import {
 } from "@/lib/product-utils";
 import { getPublicAssetPath } from "@/lib/public-assets";
 import { getPaymentProvider } from "@/lib/payments";
+import { BreadcrumbJsonLd, JsonLd } from "@/components/json-ld";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -25,22 +27,25 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  if (!product) return { title: "Product not found" };
-  return {
+  if (!product || !product.active) {
+    return {
+      title: "Product not found",
+      robots: { index: false, follow: false },
+    };
+  }
+  return createPageMetadata({
     title: product.metaTitle || product.name,
     description:
-      product.metaDescription ||
-      product.tagline ||
-      product.description.slice(0, 155),
-    alternates: { canonical: `/shop/${product.slug}` },
-    openGraph: {
-      title: `${product.name} · ${site.shortName}`,
-      description: product.tagline || undefined,
-      images: [
-        getPublicAssetPath(getProductImages(product)[0]?.url || product.image),
-      ],
-    },
-  };
+      product.metaDescription?.trim() ||
+      product.tagline?.trim() ||
+      product.description.trim().slice(0, 155) ||
+      `${product.name} from the Exuma Yacht Club shop.`,
+    path: `/shop/${encodeURIComponent(product.slug)}`,
+    image: getPublicAssetPath(
+      getProductImages(product)[0]?.url || product.image,
+    ),
+    imageAlt: product.imageAlt || product.name,
+  });
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -54,51 +59,52 @@ export default async function ProductPage({ params }: Props) {
   const currentPrice = getCurrentPriceCents(product);
   const lowStockLabel = getLowStockLabel(product);
   const gallery = getProductImages(product);
+  const isInStock =
+    product.trackInventory !== true ||
+    (product.variants?.length
+      ? product.variants.some((variant) => (variant.stockQty ?? 0) > 0)
+      : (product.stockQty ?? 0) > 0);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
+    "@id": `${site.url}/shop/${encodeURIComponent(product.slug)}#product`,
     name: product.name,
     description: product.description || product.tagline,
-    image: gallery.map((image) => `${site.url}${image.url}`),
+    ...(gallery.length > 0
+      ? {
+          image: gallery.map((image) =>
+            new URL(getPublicAssetPath(image.url), site.url).toString(),
+          ),
+        }
+      : {}),
+    sku: product.sku || product.slug,
     brand: { "@type": "Brand", name: site.name },
     offers: {
       "@type": "Offer",
       price: (currentPrice / 100).toFixed(2),
       priceCurrency: product.currency,
-      availability: "https://schema.org/InStock",
-      url: `${site.url}/shop/${product.slug}`,
+      availability: isInStock
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      url: `${site.url}/shop/${encodeURIComponent(product.slug)}`,
+      seller: { "@id": `${site.url}/#organization` },
     },
-  };
-
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Shop",
-        item: `${site.url}/shop`,
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: product.name,
-        item: `${site.url}/shop/${product.slug}`,
-      },
-    ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      <JsonLd data={jsonLd} />
+      <BreadcrumbJsonLd
+        siteUrl={site.url}
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Shop", path: "/shop" },
+          {
+            name: product.name,
+            path: `/shop/${encodeURIComponent(product.slug)}`,
+          },
+        ]}
       />
       <section className="py-10 lg:py-16">
         <Container>

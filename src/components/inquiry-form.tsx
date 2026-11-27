@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, TriangleAlert } from "lucide-react";
+import { trackConversion } from "@/components/google-analytics";
 
 export type InquiryKind = "dockage" | "stay" | "fuel" | "general";
 
@@ -92,6 +93,7 @@ export function InquiryForm({
         return;
       }
       setStatus("success");
+      trackConversion("generate_lead", { lead_type: kind });
       form.reset();
     } catch {
       setStatus("error");

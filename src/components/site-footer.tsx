@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Mail, MapPin, MessageCircle, Phone, Radio } from "lucide-react";
 import { site } from "@/lib/site";
 import type { PublicContactSettings } from "@/lib/managed-site";
+import { CookiePreferencesButton } from "@/components/cookie-preferences-button";
 
 const serviceLinks = [
   { label: "Marina & Dockage", href: "/marina" },
@@ -271,6 +272,9 @@ export function SiteFooter({
                 </Link>
               </li>
             ))}
+            <li>
+              <CookiePreferencesButton />
+            </li>
           </ul>
         </div>
       </div>

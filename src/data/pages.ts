@@ -1,33 +1,7 @@
 /**
  * CONTENT PAGE COPY — EDIT HERE.
- * Text for /about, /destination, /attractions and /getting-here lives in
- * this single file so the client can edit wording without touching JSX.
- * Where the client still needs to confirm a fact, the copy says so instead
- * of inventing one.
+ * Destination, attractions, and getting-here copy lives in this file.
  */
-
-export const aboutContent = {
-  heroLede:
-    "A working marina, a boutique hotel, a waterfront restaurant and bar planned for December 2026, and a gift shop — on the water's edge in George Town, the capital of the Exumas.",
-  sections: [
-    {
-      title: "On the George Town waterfront",
-      body: "Exuma Yacht Club sits on Elizabeth Harbour in the heart of George Town — the main settlement of Great Exuma. The marina offers breakwater-protected dockage for vessels up to 120 ft, with shore power, fresh water and a fuel pier. The club also offers accommodation and a gift shop, with a newly renovated waterfront restaurant and bar expected to open in December 2026.",
-    },
-    {
-      title: "Newly renovated",
-      body: "Both the marina and the hotel have been newly renovated, adding modern comforts to a location that has welcomed cruising yachts to George Town for decades.",
-    },
-    {
-      title: "Part of the cruising community",
-      body: "George Town is one of the best-known cruising stops in the Bahamas, and the club has long been a gathering point for sailors working their way down the Exuma chain — steps from provisioning, fuel and the famous harbour life of Elizabeth Harbour.",
-    },
-    {
-      title: "Our team",
-      body: "PLACEHOLDER — the client will supply a short introduction to the team (dockmaster, hotel and restaurant staff) before launch.",
-    },
-  ],
-} as const;
 
 export const destinationContent = {
   heroLede:

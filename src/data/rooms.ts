@@ -11,9 +11,9 @@ export type Room = {
   resnexusUrl?: string;
 };
 
-const temporaryImage = {
+const sharedGuestRoomImage = {
   src: getPublicAssetPath("/images/stay-room.jpg"),
-  alt: "Temporary accommodation image — room-specific photography pending approval",
+  alt: "An example guest room interior at Exuma Yacht Club; individual room features may vary.",
 };
 
 const sharedBookingUrl = config.resnexusBookingUrl;
@@ -76,7 +76,7 @@ export const rooms: Room[] = [
     longDescription:
       "Please use the official ResNexus listing for the Presidential Suite's current description, capacity, amenities, availability and rates.",
     amenities: [],
-    images: [temporaryImage],
+    images: [sharedGuestRoomImage],
     resnexusUrl: sharedBookingUrl,
   },
   {
@@ -92,7 +92,7 @@ export const rooms: Room[] = [
       "Microwave",
       "Guest-only deck",
     ],
-    images: [temporaryImage],
+    images: [sharedGuestRoomImage],
     resnexusUrl: sharedBookingUrl,
   },
   {
@@ -133,7 +133,7 @@ export const rooms: Room[] = [
       "Guest-only deck",
       "Pet-friendly",
     ],
-    images: [temporaryImage],
+    images: [sharedGuestRoomImage],
     resnexusUrl: sharedBookingUrl,
   },
   {
@@ -148,7 +148,7 @@ export const rooms: Room[] = [
       "Queen bed",
       "Large marina-facing deck",
     ],
-    images: [temporaryImage],
+    images: [sharedGuestRoomImage],
     resnexusUrl: sharedBookingUrl,
   },
   ...[6, 7, 8, 9].map((number) => ({
@@ -165,7 +165,7 @@ export const rooms: Room[] = [
       "Complimentary toiletries",
       "Partial water view",
     ],
-    images: [temporaryImage],
+    images: [sharedGuestRoomImage],
     resnexusUrl: sharedBookingUrl,
   })),
 ];

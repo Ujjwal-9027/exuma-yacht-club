@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { isPlaceholder } from "@/config/site";
+import { trackConversion } from "@/components/google-analytics";
 
 const buttonClass =
   "inline-flex items-center justify-center border border-gold-500 bg-gold-500 px-7 py-3.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-navy-950 transition-colors hover:border-gold-400 hover:bg-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-300 focus:ring-offset-2 focus:ring-offset-ivory-50";
@@ -80,6 +81,11 @@ export function BookingTransitionLink({
         href={bookingUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() =>
+          trackConversion("booking_outbound_click", {
+            booking_provider: "resnexus",
+          })
+        }
         tabIndex={floatingVisible ? 0 : -1}
         aria-label={ariaLabel}
         className={
@@ -110,6 +116,11 @@ export function BookingTransitionLink({
         href={bookingUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() =>
+          trackConversion("booking_outbound_click", {
+            booking_provider: "resnexus",
+          })
+        }
         className={buttonClass}
         aria-label={ariaLabel}
       >

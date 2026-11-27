@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import { destinationContent } from "@/data/pages";
 import { ButtonLink, Container, PageHero } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { DifferenceCardGrid } from "@/components/difference-card-grid";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
 const destinationCards = [
   {
@@ -38,17 +38,11 @@ const destinationCards = [
   },
 ] as const;
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Destination — Exuma & The Bahamas",
-  description:
-    "Discover the Exuma Cays and The Bahamas — 365 islands, Elizabeth Harbour, George Town and the famous turquoise water surrounding Exuma Yacht Club.",
-  alternates: { canonical: "/destination" },
-  openGraph: {
-    title: "Destination · Exuma Yacht Club",
-    description: "365 islands and cays — welcome to Exuma, The Bahamas.",
-    images: [getPublicAssetPath("/images/destination-hero.jpg")],
-  },
-};
+  description: "Discover the Exuma Cays and The Bahamas — 365 islands, Elizabeth Harbour, George Town and the famous turquoise water surrounding Exuma Yacht Club.",
+  path: "/destination",
+});
 
 export default function DestinationPage() {
   return (

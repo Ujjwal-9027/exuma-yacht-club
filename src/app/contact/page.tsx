@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Mail, MapPin, MessageCircle, Phone, Radio } from "lucide-react";
 import { site } from "@/lib/site";
 import { getPublicContactSettings } from "@/lib/managed-site";
@@ -6,20 +5,15 @@ import { isPlaceholder } from "@/config/site";
 import { Container, PageHero, SectionHeading } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { InquiryForm } from "@/components/inquiry-form";
+import { GoogleMapEmbed } from "@/components/google-map-embed";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Contact & Location",
-  description:
-    "Contact Exuma Yacht Club Resort and Marina in George Town, Great Exuma — phone, email, WhatsApp, VHF 16, directions and inquiries for dockage, stays and fuel.",
-  alternates: { canonical: "/contact" },
-  openGraph: {
-    title: "Contact · Exuma Yacht Club",
-    description:
-      "Reach the marina by phone, WhatsApp or VHF Channel 16 — or send an inquiry.",
-    images: [getPublicAssetPath("/images/marina-1.jpg")],
-  },
-};
+  description: "Contact Exuma Yacht Club Resort and Marina in George Town, Great Exuma — phone, email, WhatsApp, VHF 16, directions and inquiries for dockage, stays and fuel.",
+  path: "/contact",
+});
 
 export default async function ContactPage() {
   const contactSettings = await getPublicContactSettings();
@@ -182,13 +176,10 @@ export default async function ContactPage() {
               )}
               <Reveal delay={160} className="mt-8">
                 <div className="overflow-hidden border border-sand-300 bg-white">
-                  <iframe
-                    title="Map showing Exuma Yacht Club on Queen's Highway, George Town, Great Exuma"
+                  <GoogleMapEmbed
                     src={site.mapsEmbed}
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
+                    title="Map showing Exuma Yacht Club on Queen's Highway, George Town, Great Exuma"
                     className="h-[320px] w-full border-0"
-                    allowFullScreen
                   />
                 </div>
               </Reveal>

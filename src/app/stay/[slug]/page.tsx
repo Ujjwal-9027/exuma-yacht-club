@@ -9,6 +9,9 @@ import { Reveal } from "@/components/reveal";
 import { ConfiguredBookingLink } from "@/components/configured-link";
 import { getManagedSiteSettings } from "@/lib/managed-site";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { site } from "@/lib/site";
+import { BreadcrumbJsonLd, JsonLd } from "@/components/json-ld";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -19,19 +22,19 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const room = getRoom(slug);
-  if (!room) return { title: "Room not found" };
-  return {
+  if (!room) {
+    return {
+      title: "Room not found",
+      robots: { index: false, follow: false },
+    };
+  }
+  return createPageMetadata({
     title: room.name,
     description: room.shortDescription,
-    alternates: { canonical: `/stay/${room.slug}` },
-    openGraph: {
-      title: `${room.name} · Exuma Yacht Club`,
-      description: room.shortDescription,
-      images: [
-        getPublicAssetPath(room.images[0]?.src ?? "/images/stay-room.jpg"),
-      ],
-    },
-  };
+    path: `/stay/${room.slug}`,
+    image: getPublicAssetPath(room.images[0]?.src ?? "/images/stay-room.jpg"),
+    imageAlt: room.images[0]?.alt ?? room.name,
+  });
 }
 
 export default async function RoomPage({ params }: Props) {
@@ -42,20 +45,29 @@ export default async function RoomPage({ params }: Props) {
   const settings = await getManagedSiteSettings();
   const bookingUrl = settings.resnexusBookingUrl;
 
-  const breadcrumbJsonLd = {
+  const roomJsonLd = {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Stay", item: "/stay" },
-      { "@type": "ListItem", position: 2, name: room.name },
-    ],
+    "@type": "HotelRoom",
+    name: room.name,
+    description: room.shortDescription,
+    url: `${site.url}/stay/${room.slug}`,
+    containedInPlace: {
+      "@type": "Hotel",
+      "@id": `${site.url}/stay#hotel`,
+      name: site.name,
+    },
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      <JsonLd data={roomJsonLd} />
+      <BreadcrumbJsonLd
+        siteUrl={site.url}
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Stay", path: "/stay" },
+          { name: room.name, path: `/stay/${room.slug}` },
+        ]}
       />
       <section className="py-10 lg:py-16">
         <Container>

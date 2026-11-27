@@ -5,6 +5,7 @@ import type {
   InquiryStatus,
   OrderActivity,
   Order,
+  PirateShipExportBatch,
   Product,
   SiteSettings,
 } from "./schema";
@@ -41,6 +42,8 @@ async function connectDatabase(): Promise<Db> {
     database.collection("orders").createIndex({ orderNumber: 1 }, { unique: true }),
     database.collection("order_activity").createIndex({ id: 1 }, { unique: true }),
     database.collection("order_activity").createIndex({ orderId: 1, createdAt: 1 }),
+    database.collection("pirate_ship_exports").createIndex({ id: 1 }, { unique: true }),
+    database.collection("pirate_ship_exports").createIndex({ exportedAt: -1 }),
     database.collection("settings").createIndex({ id: 1 }, { unique: true }),
     database.collection("inquiries").createIndex({ createdAt: -1, type: 1, status: 1 }),
     database.collection("rate_limits").createIndex({ resetAt: 1 }, { expireAfterSeconds: 0 }),
@@ -362,6 +365,60 @@ export const db = {
   },
   async getOrderById(id: number): Promise<Order | null> {
     return collection<Order>("orders").then((c) => c.findOne({ id }));
+  },
+  async listSalesReportOrders(start: Date, endExclusive: Date): Promise<Order[]> {
+    return collection<Order>("orders").then((c) => c.find({
+      paymentStatus: { $in: ["paid", "refunded", "partially_refunded"] },
+      paymentDate: { $gte: start, $lt: endExclusive },
+    }).sort({ paymentDate: 1, orderNumber: 1 }).toArray());
+  },
+  async listSalesReportRefunds(start: Date, endExclusive: Date): Promise<Order[]> {
+    return collection<Order>("orders").then((c) => c.find({
+      refundCents: { $gt: 0 },
+      refundedAt: { $gte: start, $lt: endExclusive },
+      paymentDate: { $lt: start },
+    }).sort({ refundedAt: 1, orderNumber: 1 }).toArray());
+  },
+  async getOrdersByIds(ids: number[]): Promise<Order[]> {
+    return collection<Order>("orders").then((c) =>
+      c.find({ id: { $in: ids } }).toArray(),
+    );
+  },
+  async listPirateShipEligibleOrders(): Promise<Order[]> {
+    return collection<Order>("orders").then((c) =>
+      c.find({
+        paymentStatus: "paid",
+        fulfillment: "ship",
+        shippingMethodId: { $in: ["usps_ground", "usps_priority", "first_class_international"] },
+        status: { $nin: ["cancelled", "refunded", "failed", "shipped", "delivered", "fulfilled"] },
+        fulfillmentStatus: { $nin: ["cancelled", "refunded", "failed", "shipped", "delivered", "fulfilled"] },
+        trackingNumber: { $in: [null, ""] },
+      }).sort({ createdAt: 1 }).toArray(),
+    );
+  },
+  async updateOrderShippingAddress(id: number, shippingAddress: Order["shippingAddress"]): Promise<boolean> {
+    const result = await (await collection<Order>("orders")).updateOne(
+      { id, fulfillment: "ship" },
+      { $set: { shippingAddress, updatedAt: new Date() } },
+    );
+    return result.matchedCount === 1;
+  },
+  async recordPirateShipExport(
+    batch: PirateShipExportBatch,
+  ): Promise<void> {
+    const orders = await collection<Order>("orders");
+    const exportedAt = batch.exportedAt;
+    const result = await orders.updateMany(
+      { id: { $in: batch.orderIds } },
+      {
+        $set: { pirateShipLastExportedAt: exportedAt },
+        $inc: { pirateShipExportCount: 1 },
+      },
+    );
+    if (result.modifiedCount !== batch.orderIds.length) {
+      throw new Error("Could not record Pirate Ship export history for every order.");
+    }
+    await (await collection<PirateShipExportBatch>("pirate_ship_exports")).insertOne(batch);
   },
   async addOrderActivity(
     activity: Omit<OrderActivity, "createdAt"> & { createdAt?: Date },

@@ -1,21 +1,14 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import { ButtonLink, Container, PageHero } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Gallery",
-  description:
-    "Marina life, island views, waterfront dining and quiet rooms, gathered in the rhythm of a day on the harbour.",
-  alternates: { canonical: "/gallery" },
-  openGraph: {
-    title: "Gallery · Exuma Yacht Club",
-    description:
-      "Marina life, island views, waterfront dining and quiet rooms on Elizabeth Harbour.",
-    images: [getPublicAssetPath("/images/EYC%20About/EYC_main8.jpg")],
-  },
-};
+  description: "Marina life, island views, waterfront dining and quiet rooms, gathered in the rhythm of a day on the harbour.",
+  path: "/gallery",
+});
 
 const gallery = [
   {

@@ -185,6 +185,7 @@ export function CheckoutForm({
     const shippingAddress =
       fulfillment === "ship"
         ? {
+            recipientName: String(data.get("recipientName") || "").trim(),
             addressLine1: String(data.get("addressLine1") || "").trim(),
             addressLine2: String(data.get("addressLine2") || "").trim(),
             city: String(data.get("city") || "").trim(),
@@ -199,6 +200,8 @@ export function CheckoutForm({
     if (fulfillment === "ship" && !phone)
       nextErrors.phone = "Please enter a phone number for delivery.";
     if (fulfillment === "ship") {
+      if (!shippingAddress?.recipientName)
+        nextErrors.recipientName = "Please enter the shipping recipient's name.";
       if (!shippingAddress?.addressLine1)
         nextErrors.addressLine1 = "Please enter your street address.";
       if (!shippingAddress?.city) nextErrors.city = "Please enter your city.";
@@ -420,6 +423,26 @@ export function CheckoutForm({
               Complimentary local delivery available within our designated Miami Beach delivery area.
             </p>
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label htmlFor="recipientName" className="field-label">
+                  Shipping recipient <span className="text-gold-600">*</span>
+                </label>
+                <input
+                  id="recipientName"
+                  name="recipientName"
+                  type="text"
+                  autoComplete="shipping name"
+                  maxLength={120}
+                  className="field"
+                  aria-invalid={!!errors.recipientName}
+                  required
+                />
+                {errors.recipientName && (
+                  <p className="mt-1.5 text-xs text-[#b3402e]">
+                    {errors.recipientName}
+                  </p>
+                )}
+              </div>
               <div className="sm:col-span-2">
                 <label htmlFor="addressLine1" className="field-label">
                   Street address <span className="text-gold-600">*</span>

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, LifeBuoy, Phone } from "lucide-react";
 import { site } from "@/lib/site";
@@ -12,19 +11,13 @@ import { DifferenceCardGrid } from "@/components/difference-card-grid";
 import { ConfiguredBookingLink } from "@/components/configured-link";
 import { getManagedSiteSettings } from "@/lib/managed-site";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Marina & Dockage",
-  description:
-    "Breakwater-protected dockage on Elizabeth Harbour for vessels up to 120 ft, with shore power, fresh water and a fuel pier in George Town.",
-  alternates: { canonical: "/marina" },
-  openGraph: {
-    title: "Marina & Dockage · Exuma Yacht Club",
-    description:
-      "Protected dockage in the heart of George Town, Great Exuma — vessels up to 120 ft, power, water and fuel.",
-    images: [getPublicAssetPath("/images/Marina/marina-docks.jpg")],
-  },
-};
+  description: "Breakwater-protected dockage on Elizabeth Harbour for vessels up to 120 ft, with shore power, fresh water and a fuel pier in George Town.",
+  path: "/marina",
+});
 
 const facts = [
   {

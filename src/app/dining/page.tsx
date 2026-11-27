@@ -1,24 +1,45 @@
-import type { Metadata } from "next";
+import { BreadcrumbJsonLd, JsonLd } from "@/components/json-ld";
 import { Container, PageHero } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { getPublicAssetPath } from "@/lib/public-assets";
+import { site } from "@/lib/site";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Restaurant & Dining",
-  description:
-    "A newly renovated waterfront restaurant and bar at Exuma Yacht Club is expected to open in December 2026 in George Town, Great Exuma.",
-  alternates: { canonical: "/dining" },
-  openGraph: {
-    title: "Restaurant & Dining · Exuma Yacht Club",
-    description:
-      "A newly renovated waterfront restaurant and bar is expected to open in December 2026.",
-    images: [getPublicAssetPath("/images/dining.jpg")],
-  },
-};
+  description: "A newly renovated waterfront restaurant and bar at Exuma Yacht Club is expected to open in December 2026 in George Town, Great Exuma.",
+  path: "/dining",
+});
 
 export default function DiningPage() {
+  const restaurantJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    name: "Restaurant & Bar at Exuma Yacht Club",
+    description:
+      "A newly renovated waterfront restaurant and bar expected to open in December 2026.",
+    url: `${site.url}/dining`,
+    image: `${site.url}${getPublicAssetPath("/images/dining.jpg")}`,
+    telephone: site.phone.href.replace("tel:", ""),
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: site.address.street,
+      addressLocality: "George Town",
+      addressRegion: "Exuma",
+      addressCountry: "BS",
+    },
+  };
+
   return (
     <>
+      <JsonLd data={restaurantJsonLd} />
+      <BreadcrumbJsonLd
+        siteUrl={site.url}
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Dining", path: "/dining" },
+        ]}
+      />
       <PageHero
         overline="Restaurant & Bar"
         title="Waterfront dining is coming to the harbour"

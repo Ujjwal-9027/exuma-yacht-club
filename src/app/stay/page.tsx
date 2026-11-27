@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -19,7 +18,8 @@ import { Reveal } from "@/components/reveal";
 import { DifferenceCardGrid } from "@/components/difference-card-grid";
 import { BookingTransitionLink } from "@/components/booking-transition-link";
 import { getManagedSiteSettings } from "@/lib/managed-site";
-import { getPublicAssetPath } from "@/lib/public-assets";
+import { BreadcrumbJsonLd, JsonLd } from "@/components/json-ld";
+import { createPageMetadata } from "@/lib/seo-metadata";
 
 const roomImage =
   "/uploads/rooms/EYC3/48633b62-9d49-4706-9521-fea2edf81809.jpg";
@@ -27,17 +27,11 @@ const terraceImage =
   "/uploads/rooms/EYC3/ec6ffba1-7ce6-438b-83ce-d44921d3c672.jpg";
 const bedroomImage =
   "/uploads/rooms/EYC3/acbb4d79-0b86-47f3-b0b3-bfa6d9c4c82c.jpg";
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Stay in Great Exuma",
-  description:
-    "Discover a relaxed waterfront stay at Exuma Yacht Club in George Town, Great Exuma, with convenient marina access and island experiences nearby.",
-  alternates: { canonical: "/stay" },
-  openGraph: {
-    title: "Stay · Exuma Yacht Club",
-    description: "A relaxed waterfront base for discovering Great Exuma.",
-    images: [getPublicAssetPath(roomImage)],
-  },
-};
+  description: "Discover a relaxed waterfront stay at Exuma Yacht Club in George Town, Great Exuma, with convenient marina access and island experiences nearby.",
+  path: "/stay",
+});
 
 const highlights = [
   {
@@ -105,12 +99,15 @@ const roomGallery = [
 
 const lodgingJsonLd = {
   "@context": "https://schema.org",
-  "@type": "LodgingBusiness",
-  name: `${site.shortName} — Boutique Hotel`,
+  "@type": "Hotel",
+  "@id": `${site.url}/stay#hotel`,
+  name: site.name,
   description:
     "A relaxed waterfront stay in George Town, Great Exuma, with convenient access to the marina and local island experiences.",
+  url: `${site.url}/stay`,
   telephone: site.phone.href.replace("tel:", ""),
   email: site.email.label,
+  image: roomGallery.map((image) => `${site.url}${image.src}`),
   address: {
     "@type": "PostalAddress",
     streetAddress: site.address.street,
@@ -131,9 +128,13 @@ export default async function StayPage() {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(lodgingJsonLd) }}
+      <JsonLd data={lodgingJsonLd} />
+      <BreadcrumbJsonLd
+        siteUrl={site.url}
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Stay", path: "/stay" },
+        ]}
       />
       <section className="bg-ivory-100 py-8 sm:py-12 lg:py-16">
         <Container className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">

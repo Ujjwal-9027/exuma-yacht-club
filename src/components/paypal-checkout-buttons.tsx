@@ -30,6 +30,26 @@ export function PayPalCheckoutButtons({
   );
   const checkoutError = useRef<string | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [paypalRequested, setPaypalRequested] = useState(false);
+
+  if (!paypalRequested) {
+    return (
+      <div className="space-y-3">
+        <p className="text-xs leading-relaxed text-ink-500">
+          Continuing opens PayPal to process your payment. PayPal’s own privacy
+          terms apply to its checkout.
+        </p>
+        <button
+          type="button"
+          onClick={() => setPaypalRequested(true)}
+          disabled={disabled}
+          className="inline-flex min-h-12 w-full items-center justify-center border border-[#003087] bg-[#003087] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#00256b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Continue with PayPal
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div aria-busy={processing || disabled}>

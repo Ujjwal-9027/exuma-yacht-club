@@ -161,14 +161,14 @@ describe("POST Pirate Ship export", () => {
     expect(mocks.recordPirateShipExport).toHaveBeenCalledOnce();
   });
 
-  it("does not export unpaid or local delivery orders", async () => {
+  it("does not export unpaid orders but allows Miami local delivery", async () => {
     mocks.getOrdersByIds.mockResolvedValue([order({ paymentStatus: "unpaid" })]);
     const unpaid = await POST(request({ mode: "selected", orderIds: [2] }));
     expect(unpaid.status).toBe(422);
 
     mocks.getOrdersByIds.mockResolvedValue([order({ shippingMethodId: "miami_local" })]);
-    const localDelivery = await POST(request({ mode: "selected", orderIds: [2] }));
-    expect(localDelivery.status).toBe(422);
-    expect(mocks.recordPirateShipExport).not.toHaveBeenCalled();
+    const localDelivery = await POST(request({ mode: "selected", orderIds: [2], allowReexport: true }));
+    expect(localDelivery.status).toBe(200);
+    expect(mocks.recordPirateShipExport).toHaveBeenCalledOnce();
   });
 });

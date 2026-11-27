@@ -133,9 +133,8 @@ export type PirateShipOrder = Pick<
 export function getPirateShipEligibilityIssue(order: PirateShipOrder): string | null {
   if (order.paymentStatus !== "paid") return "Order is not paid.";
   if (order.fulfillment !== "ship") return "Order is not shipping.";
-  if (order.shippingMethodId === "miami_local") return "Local delivery is excluded.";
   if (order.shippingMethodId === "store_pickup") return "Local pickup is excluded.";
-  if (!["usps_ground", "usps_priority", "first_class_international"].includes(order.shippingMethodId ?? "")) {
+  if (!["usps_ground", "usps_priority", "miami_local", "first_class_international"].includes(order.shippingMethodId ?? "")) {
     return "A supported shipping method is not recorded.";
   }
   if (

@@ -389,7 +389,7 @@ export const db = {
       c.find({
         paymentStatus: "paid",
         fulfillment: "ship",
-        shippingMethodId: { $in: ["usps_ground", "usps_priority", "first_class_international"] },
+        shippingMethodId: { $in: ["usps_ground", "usps_priority", "miami_local", "first_class_international"] },
         status: { $nin: ["cancelled", "refunded", "failed", "shipped", "delivered", "fulfilled"] },
         fulfillmentStatus: { $nin: ["cancelled", "refunded", "failed", "shipped", "delivered", "fulfilled"] },
         trackingNumber: { $in: [null, ""] },

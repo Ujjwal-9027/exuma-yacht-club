@@ -159,7 +159,7 @@ function getAddressComponent(
   return component ? (useShortName ? component.short_name : component.long_name) : "";
 }
 
-function normalizeStreetName(value: string): string {
+export function normalizeStreetName(value: string): string {
   const suffixes: Record<string, string> = {
     avenue: "ave",
     boulevard: "blvd",
@@ -174,6 +174,14 @@ function normalizeStreetName(value: string): string {
     road: "rd",
     street: "st",
     terrace: "ter",
+    north: "n",
+    northeast: "ne",
+    northwest: "nw",
+    south: "s",
+    southeast: "se",
+    southwest: "sw",
+    east: "e",
+    west: "w",
     trail: "trl",
   };
   return value

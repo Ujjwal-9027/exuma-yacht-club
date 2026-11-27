@@ -83,7 +83,6 @@ describe("Pirate Ship order eligibility", () => {
     [{ paymentStatus: "unpaid" }, "Order is not paid."],
     [{ paymentStatus: "refunded" }, "Order is not paid."],
     [{ fulfillment: "pickup" }, "Order is not shipping."],
-    [{ shippingMethodId: "miami_local" }, "Local delivery is excluded."],
     [{ shippingMethodId: "store_pickup" }, "Local pickup is excluded."],
     [{ status: "cancelled" }, "Order is cancelled, failed, refunded, or already shipped."],
     [{ fulfillmentStatus: "shipped" }, "Order is cancelled, failed, refunded, or already shipped."],
@@ -92,6 +91,10 @@ describe("Pirate Ship order eligibility", () => {
 
   it.each(ineligibleCases)("excludes ineligible order %#", (overrides, issue) => {
     expect(getPirateShipEligibilityIssue(order(overrides))).toBe(issue);
+  });
+
+  it("allows Miami local-delivery orders in the CSV export", () => {
+    expect(getPirateShipEligibilityIssue(order({ shippingMethodId: "miami_local" }))).toBeNull();
   });
 
   it("allows paid shipping orders that have not been shipped", () => {

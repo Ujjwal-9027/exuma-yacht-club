@@ -146,7 +146,7 @@ export function PirateShipExportPanel({
           <div className="max-w-2xl">
             <h2 className="font-display text-xl text-navy-900">Pirate Ship CSV export</h2>
             <p className="mt-1 text-sm text-ink-600">
-              Export paid, unshipped parcel orders only. Incomplete addresses must be corrected before download.
+              Export paid, unshipped orders only, including Miami local delivery. Incomplete addresses must be corrected before download.
             </p>
             <ol className="mt-3 list-inside list-decimal space-y-1 text-xs leading-relaxed text-ink-500">
               <li>Download the CSV and upload it to{" "}

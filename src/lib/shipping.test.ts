@@ -7,6 +7,7 @@ import {
   isCompleteShippingAddress,
   isWithinMiamiLocalDelivery,
   normalizeRegion,
+  normalizeStreetName,
 } from "./shipping";
 
 describe("shipping fee compatibility", () => {
@@ -37,6 +38,10 @@ describe("shipping fee compatibility", () => {
     const address = { addressLine1: "100 Broadway", addressLine2: null, city: "New York", region: "NY", postalCode: "10007", country: "United States" };
     expect(getShippingFeeCents("ship", address, "standard", 15000)).toBe(0);
     expect(getShippingFeeCents("ship", address, "priority", 15000)).toBe(1200);
+  });
+
+  it("normalizes Google long-name compass and terrace formatting", () => {
+    expect(normalizeStreetName("Northwest 58th Terrace")).toBe(normalizeStreetName("NW 58th Ter"));
   });
 
   it("normalizes full or parenthesized New York region names", () => {

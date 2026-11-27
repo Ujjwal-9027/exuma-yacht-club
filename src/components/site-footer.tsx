@@ -186,7 +186,7 @@ export function SiteFooter({
                     href={`tel:${contactSettings.marinaPhone.replace(/[^0-9+]/g, "")}`}
                     className="text-ivory-100/75 transition-colors hover:text-gold-400"
                   >
-                    {contactSettings.marinaPhone}
+                    Call {contactSettings.marinaPhone}
                   </a>
                   <span className="block text-xs text-ivory-100/50">
                     Hotel & marina
@@ -223,7 +223,7 @@ export function SiteFooter({
                       rel="noopener noreferrer"
                       className="text-ivory-100/75 transition-colors hover:text-gold-400"
                     >
-                      {contactSettings.whatsappLabel}
+                      WhatsApp {contactSettings.whatsappLabel}
                     </a>
                   )}
                   <span className="block text-xs text-ivory-100/50">

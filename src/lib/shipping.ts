@@ -130,12 +130,6 @@ type GeocodeResult =
   | { status: "invalid_address"; reason: string }
   | { status: "provider_error"; reason: string };
 
-function logLocalDeliveryDebug(details: Record<string, unknown>) {
-  if (process.env.NODE_ENV === "development") {
-    console.info("[local-delivery-debug]", JSON.stringify(details));
-  }
-}
-
 function classifyGeocodingDenial(errorMessage: string | undefined): string {
   const message = errorMessage?.toLowerCase() ?? "";
   if (message.includes("referer") || message.includes("referrer")) return "key_restriction";
@@ -328,38 +322,17 @@ export async function checkMiamiLocalDelivery(
   address: ShippingAddress,
 ): Promise<LocalDeliveryCheck> {
   if (!isCompleteShippingAddress(address)) {
-    logLocalDeliveryDebug({
-      submittedAddress: address,
-      eligibility: "invalid_address",
-      errorReason: "incomplete_address",
-    });
     return "invalid_address";
   }
   if (normalizeCountry(address.country) !== "US") {
-    logLocalDeliveryDebug({
-      submittedAddress: address,
-      eligibility: "outside_radius",
-      errorReason: "unsupported_country",
-    });
     return "outside_radius";
   }
   const configuration = getPrivateDeliveryConfiguration();
   if (!configuration) {
-    logLocalDeliveryDebug({
-      submittedAddress: address,
-      eligibility: "not_configured",
-      errorReason: "delivery_configuration_missing_or_invalid",
-    });
     return "not_configured";
   }
   const geocoded = await geocodeAddress(address, configuration.googleApiKey);
   if (geocoded.status !== "verified") {
-    logLocalDeliveryDebug({
-      submittedAddress: address,
-      geocodingResult: { status: geocoded.status },
-      eligibility: geocoded.status,
-      errorReason: geocoded.reason,
-    });
     return geocoded.status;
   }
   const distanceMiles = haversineMiles(
@@ -369,20 +342,6 @@ export async function checkMiamiLocalDelivery(
     geocoded.location.lng,
   );
   const eligible = distanceMiles <= configuration.radiusMiles;
-  logLocalDeliveryDebug({
-    submittedAddress: address,
-    geocodingResult: {
-      formattedAddress: geocoded.formattedAddress,
-      latitude: geocoded.location.lat,
-      longitude: geocoded.location.lng,
-      locationType: geocoded.locationType,
-      types: geocoded.types,
-      partialMatch: geocoded.partialMatch,
-    },
-    distanceMiles,
-    eligibility: eligible ? "eligible" : "outside_radius",
-    errorReason: null,
-  });
   return eligible ? "eligible" : "outside_radius";
 }
 

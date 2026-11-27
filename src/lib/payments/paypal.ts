@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getAppBaseUrl } from "@/lib/app-url";
 import type {
   CheckoutInput,
   CheckoutResult,
@@ -71,24 +72,6 @@ async function getPayPalAccessToken(): Promise<string> {
   return body.access_token;
 }
 
-function appUrl(): string {
-  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!configuredUrl) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("NEXT_PUBLIC_SITE_URL is required for PayPal checkout.");
-    }
-    return "http://localhost:3000";
-  }
-  const url = new URL(configuredUrl);
-  if (
-    url.protocol !== "https:" &&
-    !(process.env.NODE_ENV !== "production" && url.hostname === "localhost")
-  ) {
-    throw new Error("NEXT_PUBLIC_SITE_URL must use HTTPS for PayPal checkout.");
-  }
-  return url.origin;
-}
-
 function amountValue(cents: number): string {
   return (cents / 100).toFixed(2);
 }
@@ -106,7 +89,7 @@ export const paypalProvider: PaymentProvider = {
       throw new Error("PayPal requires a valid positive order total.");
     }
     const token = await getPayPalAccessToken();
-    const baseUrl = appUrl();
+    const baseUrl = getAppBaseUrl();
     const response = await fetch(`${getPayPalBaseUrl()}/v2/checkout/orders`, {
       method: "POST",
       headers: {

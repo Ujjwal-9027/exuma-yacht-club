@@ -41,7 +41,7 @@ async function paypalRequest<T>(path: string, init: RequestInit): Promise<T> {
     cache: "no-store",
   });
   if (!response.ok) {
-    console.error("PayPal API error:", response.status, await response.text());
+    console.error("PayPal API request failed.", response.status);
     throw new Error("PayPal could not process the payment.");
   }
   return (await response.json()) as T;

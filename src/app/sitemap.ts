@@ -46,8 +46,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.6,
     }));
-  } catch {
-    // If the catalog is unavailable, the static routes still ship.
+  } catch (error) {
+    console.error(
+      "Sitemap product catalog unavailable; returning static routes.",
+      error instanceof Error ? error.name : "Unknown error",
+    );
   }
 
   return [...staticRoutes, ...roomRoutes, ...productRoutes];

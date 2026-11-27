@@ -44,7 +44,7 @@ describe("Stripe hosted Checkout provider", () => {
       customer_email: "guest@example.com",
       client_reference_id: "EYC-ORDER123",
       metadata: { orderNumber: "EYC-ORDER123" },
-      success_url: "https://shop.example.test/order/EYC-ORDER123?session_id={CHECKOUT_SESSION_ID}",
+      success_url: "https://shop.example.test/checkout/success?order=EYC-ORDER123&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://shop.example.test/checkout/cancelled?order=EYC-ORDER123",
     });
     expect(params.line_items).toHaveLength(3);

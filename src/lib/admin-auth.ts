@@ -13,6 +13,7 @@ import { db } from "@/db";
 
 export const ADMIN_COOKIE = "eyc_admin";
 const TOKEN_SUBJECT = "eyc-admin-v1";
+const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 12;
 
 function secret(): string | null {
   return process.env.ADMIN_SESSION_SECRET || null;
@@ -22,10 +23,41 @@ export function adminConfigured(): boolean {
   return Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_SESSION_SECRET);
 }
 
-function expectedToken(): string | null {
+function createAdminToken(): string | null {
   const s = secret();
   if (!s) return null;
-  return createHmac("sha256", s).update(TOKEN_SUBJECT).digest("hex");
+  const expiresAt = Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS;
+  const signature = createHmac("sha256", s)
+    .update(`${TOKEN_SUBJECT}:${expiresAt}`)
+    .digest("hex");
+  return `${expiresAt}.${signature}`;
+}
+
+function isValidAdminToken(token: string): boolean {
+  const s = secret();
+  const [expiresAtValue, signature, ...extra] = token.split(".");
+  if (!s || !expiresAtValue || !signature || extra.length > 0) return false;
+  if (!/^\d+$/.test(expiresAtValue)) return false;
+
+  const expiresAt = Number(expiresAtValue);
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    !Number.isSafeInteger(expiresAt) ||
+    expiresAt <= now ||
+    expiresAt > now + ADMIN_SESSION_TTL_SECONDS + 60
+  ) {
+    return false;
+  }
+
+  const expected = createHmac("sha256", s)
+    .update(`${TOKEN_SUBJECT}:${expiresAt}`)
+    .digest("hex");
+  const actualBytes = Buffer.from(signature);
+  const expectedBytes = Buffer.from(expected);
+  return (
+    actualBytes.length === expectedBytes.length &&
+    timingSafeEqual(actualBytes, expectedBytes)
+  );
 }
 
 const scryptAsync = promisify(scrypt);
@@ -54,7 +86,7 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function setAdminCookie(): Promise<void> {
-  const token = expectedToken();
+  const token = createAdminToken();
   if (!token) throw new Error("Admin not configured");
   const jar = await cookies();
   jar.set(ADMIN_COOKIE, token, {
@@ -62,7 +94,7 @@ export async function setAdminCookie(): Promise<void> {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 12, // 12 hours
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
   });
 }
 
@@ -72,15 +104,9 @@ export async function clearAdminCookie(): Promise<void> {
 }
 
 export async function isAdminAuthed(): Promise<boolean> {
-  const token = expectedToken();
-  if (!token) return false;
   const jar = await cookies();
   const value = jar.get(ADMIN_COOKIE)?.value;
-  if (!value) return false;
-  const a = Buffer.from(value);
-  const b = Buffer.from(token);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  return value ? isValidAdminToken(value) : false;
 }
 
 /** Guard for admin pages — redirects to the login screen when not authed. */

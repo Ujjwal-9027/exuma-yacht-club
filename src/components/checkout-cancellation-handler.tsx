@@ -5,16 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 type Result = "checking" | "released" | "pending" | "error";
+type ResultState = {
+  orderNumber: string;
+  attempt: number;
+  result: Exclude<Result, "checking">;
+} | null;
 
 export function CheckoutCancellationHandler({ orderNumber }: { orderNumber?: string }) {
-  const [result, setResult] = useState<Result>(orderNumber ? "checking" : "error");
+  const [result, setResult] = useState<ResultState>(null);
   const [attempt, setAttempt] = useState(0);
   const router = useRouter();
+  const visibleResult: Result =
+    orderNumber && result?.orderNumber === orderNumber && result.attempt === attempt
+      ? result.result
+      : orderNumber
+        ? "checking"
+        : "error";
 
   useEffect(() => {
     if (!orderNumber) return;
     let active = true;
-    setResult("checking");
     void fetch("/api/payments/stripe/cancel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -27,12 +37,12 @@ export function CheckoutCancellationHandler({ orderNumber }: { orderNumber?: str
       if (body.paymentStatus === "paid") {
         router.replace(`/order/${encodeURIComponent(orderNumber)}`);
       } else if (body.paymentStatus === "failed") {
-        setResult("released");
+        setResult({ orderNumber, attempt, result: "released" });
       } else {
-        setResult("pending");
+        setResult({ orderNumber, attempt, result: "pending" });
       }
     }).catch(() => {
-      if (active) setResult("error");
+      if (active) setResult({ orderNumber, attempt, result: "error" });
     });
     return () => { active = false; };
   }, [attempt, orderNumber, router]);
@@ -41,8 +51,8 @@ export function CheckoutCancellationHandler({ orderNumber }: { orderNumber?: str
 
   return (
     <div className="w-full text-sm text-ink-600" aria-live="polite">
-      {result === "checking" && <p>Verifying the Stripe Checkout session…</p>}
-      {result === "released" && (
+      {visibleResult === "checking" && <p>Verifying the Stripe Checkout session…</p>}
+      {visibleResult === "released" && (
         <>
           <p>Your payment was not completed. The order was not marked paid, and its reserved inventory is available again.</p>
           <Link href="/checkout" className="mt-3 inline-flex text-sm font-semibold text-navy-900 underline underline-offset-4">
@@ -50,10 +60,10 @@ export function CheckoutCancellationHandler({ orderNumber }: { orderNumber?: str
           </Link>
         </>
       )}
-      {result === "pending" && (
+      {visibleResult === "pending" && (
         <p>Stripe still reports this payment as processing. The order remains reserved until Stripe confirms its final status.</p>
       )}
-      {result === "error" && (
+      {visibleResult === "error" && (
         <>
           <p>We couldn’t verify the Stripe session yet. Inventory remains reserved until its status is confirmed.</p>
           <button type="button" onClick={() => setAttempt((value) => value + 1)} className="mt-3 font-semibold text-navy-900 underline underline-offset-4">

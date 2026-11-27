@@ -6,6 +6,7 @@ import {
   getOrderStatusEmailTemplate,
   renderOrderEmailTemplate,
 } from "@/lib/order-email-templates";
+import { getCarrierTrackingUrl } from "@/lib/shipping-tracking";
 
 export type TransactionalOrderStatus =
   | "pending"
@@ -104,6 +105,16 @@ function plainTextBody(order: Order, status: TransactionalOrderStatus, message: 
     `Fulfilment: ${deliveryLabel(order)}`,
   ];
   if (order.fulfillment === "ship" && order.shippingAddress) lines.push(`Shipping address: ${order.shippingAddress.addressLine1}, ${order.shippingAddress.city}, ${order.shippingAddress.country}`);
+  if (order.fulfillment === "ship") {
+    if (meaningful(order.shippingCarrier)) lines.push(`Carrier: ${order.shippingCarrier}`);
+    if (meaningful(order.trackingNumber)) lines.push(`Tracking: ${order.trackingNumber}`);
+    const trackingUrl = getCarrierTrackingUrl(
+      order.shippingCarrier,
+      order.trackingNumber,
+      order.trackingUrl,
+    );
+    if (trackingUrl) lines.push(`Track your shipment: ${trackingUrl}`);
+  }
   if (order.fulfillment !== "ship") lines.push("Pickup: Exuma Yacht Club marina gift shop, Queen's Highway, George Town.");
   if (status === "cancelled" && meaningful(order.cancellationReason)) {
     lines.push(`Cancellation reason: ${order.cancellationReason}`);
@@ -137,9 +148,14 @@ export function buildTransactionalOrderEmail(
     ? `Your order is ready for collection at the Exuma Yacht Club marina gift shop. Please bring your order number when you arrive.`
     : rendered.body;
   const logoUrl = `${site.url.replace(/\/$/, "")}/logo/EYCflag.png`;
+  const trackingUrl = getCarrierTrackingUrl(
+    order.shippingCarrier,
+    order.trackingNumber,
+    order.trackingUrl,
+  );
   const pickupOrDelivery = pickup
     ? `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#F7F1E5;border-left:3px solid #B18A4A;"><strong style="color:#0D2935;font-size:14px;">Pickup details</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">Exuma Yacht Club marina gift shop<br>Queen's Highway, George Town, The Bahamas<br>Please bring your order number.</span></div></td></tr>`
-    : `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#F7F1E5;border-left:3px solid #B18A4A;"><strong style="color:#0D2935;font-size:14px;">Delivery details</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">${addressHtml(order)}</span>${meaningful(order.shippingCarrier) ? `<br><span style="color:#4F5D61;font-size:13px;">Carrier: ${escapeHtml(order.shippingCarrier)}</span>` : ""}${meaningful(order.trackingNumber) ? `<br><span style="color:#4F5D61;font-size:13px;">Tracking: ${escapeHtml(order.trackingNumber)}</span>` : ""}</div></td></tr>`;
+    : `<tr><td style="padding:16px 0 0;"><div style="padding:16px;background:#F7F1E5;border-left:3px solid #B18A4A;"><strong style="color:#0D2935;font-size:14px;">Delivery details</strong><br><span style="color:#4F5D61;font-size:13px;line-height:20px;">${addressHtml(order)}</span>${meaningful(order.shippingCarrier) ? `<br><span style="color:#4F5D61;font-size:13px;">Carrier: ${escapeHtml(order.shippingCarrier)}</span>` : ""}${meaningful(order.trackingNumber) ? `<br><span style="color:#4F5D61;font-size:13px;">Tracking: ${escapeHtml(order.trackingNumber)}</span>` : ""}${trackingUrl ? `<br><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;margin-top:14px;padding:12px 18px;background:#0D2935;color:#F7F1E5;font-size:12px;font-weight:bold;letter-spacing:1px;text-decoration:none;">Track Your Shipment</a>` : ""}</div></td></tr>`;
   const paymentMethodLabel = order.paymentMethod === "stripe"
     ? "Stripe"
     : order.paymentMethod === "paypal"

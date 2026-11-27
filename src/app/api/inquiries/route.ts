@@ -90,7 +90,10 @@ export async function POST(req: Request) {
     await notifyNewInquiry(row);
     return NextResponse.json({ ok: true, id: row.id });
   } catch (err) {
-    console.error("Inquiry submission failed:", err);
+    console.error(
+      "Inquiry submission failed:",
+      err instanceof Error ? err.name : "Unknown error",
+    );
     return NextResponse.json(
       {
         ok: false,

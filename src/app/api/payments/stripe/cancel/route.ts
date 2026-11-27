@@ -65,7 +65,10 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ paymentStatus: "pending" }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("Stripe cancellation could not be finalized:", error instanceof Error ? error.message : error);
+    console.error(
+      "Stripe cancellation could not be finalized:",
+      error instanceof Error ? error.name : "Unknown error",
+    );
     return NextResponse.json({ error: "We could not yet confirm the Checkout session state." }, { status: 503 });
   }
 }

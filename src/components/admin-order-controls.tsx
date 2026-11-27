@@ -270,21 +270,23 @@ export function FulfillmentForm({
           </div>
         </>
       )}
-      <div>
-        <label htmlFor="cancellationReason" className="field-label">
-          Cancellation reason
-        </label>
-        <textarea
-          id="cancellationReason"
-          name="cancellationReason"
-          defaultValue={cancellationReason}
-          rows={3}
-          maxLength={1000}
-          required={selectedStatus === "cancelled"}
-          placeholder="Required when cancelling an order"
-          className="field resize-y"
-        />
-      </div>
+      {selectedStatus === "cancelled" && (
+        <div>
+          <label htmlFor="cancellationReason" className="field-label">
+            Cancellation reason
+          </label>
+          <textarea
+            id="cancellationReason"
+            name="cancellationReason"
+            defaultValue={cancellationReason}
+            rows={3}
+            maxLength={1000}
+            required
+            placeholder="Required when cancelling an order"
+            className="field resize-y"
+          />
+        </div>
+      )}
       {dirty && (
         <p className="text-xs text-gold-700" role="status">
           Unsaved changes

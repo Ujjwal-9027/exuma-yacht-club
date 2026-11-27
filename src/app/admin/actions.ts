@@ -172,9 +172,21 @@ export async function updateOrderStatus(
   if (status === "cancelled") {
     redirect(`/admin/orders/${id}?error=cancel-reason`);
   }
-  await db.setOrderStatus(id, status);
   const previousStatus = existing.fulfillmentStatus ?? existing.status;
-  if (previousStatus !== status) {
+  const statusChanged = previousStatus !== status;
+  const updated = statusChanged
+    ? await db.transitionOrderStatus(
+        id,
+        existing.status,
+        existing.fulfillmentStatus,
+        status,
+      )
+    : (await db.setOrderStatus(id, status), true);
+  if (!updated) {
+    revalidatePath("/admin/orders");
+    return;
+  }
+  if (statusChanged) {
     await db.addOrderActivity({
       id: randomUUID(),
       orderId: id,
@@ -183,8 +195,10 @@ export async function updateOrderStatus(
       description: `Fulfillment status changed from ${previousStatus} to ${status}.`,
       actor: "Admin",
     });
+    const updatedOrder = await db.getOrderById(id);
+    if (!updatedOrder) throw new Error(`Order ${id} disappeared after its status was updated.`);
     await sendOrderStatusUpdateToCustomer(
-      { ...existing, status, fulfillmentStatus: status },
+      updatedOrder,
       status,
     );
   }
@@ -275,12 +289,28 @@ export async function updateOrderDetailsAction(
     (existing.shippingCarrier ?? null) !== shippingCarrier ||
     (existing.trackingNumber ?? null) !== trackingNumber ||
     (existing.trackingUrl ?? null) !== trackingUrl;
-  await db.setOrderStatus(id, status, {
-    shippingCarrier,
-    trackingNumber,
-    trackingUrl,
-    cancellationReason: status === "cancelled" ? cancellationReason : null,
-  });
+  const updated = statusChanged
+    ? await db.transitionOrderStatus(
+        id,
+        existing.status,
+        existing.fulfillmentStatus,
+        status,
+        {
+          shippingCarrier,
+          trackingNumber,
+          trackingUrl,
+          cancellationReason: status === "cancelled" ? cancellationReason : null,
+        },
+      )
+    : (await db.setOrderStatus(id, status, {
+        shippingCarrier,
+        trackingNumber,
+        trackingUrl,
+        cancellationReason: status === "cancelled" ? cancellationReason : null,
+      }), true);
+  if (!updated) {
+    redirect(`/admin/orders/${id}?error=fulfilment-conflict`);
+  }
   if (status === "cancelled" && previousStatus !== "cancelled") {
     await db.restockCancelledOrder(existing.orderNumber);
   }
@@ -308,18 +338,14 @@ export async function updateOrderDetailsAction(
       actor: "Admin",
     });
   }
-  if (status === "cancelled" && existing.status !== "cancelled") {
-    await sendOrderCancellationToCustomer({
-      ...existing,
-      status: "cancelled",
-      fulfillmentStatus: "cancelled",
-      cancellationReason,
-    }, cancellationReason);
-  } else if (status !== "cancelled" && existing.status !== status) {
-    await sendOrderStatusUpdateToCustomer(
-      { ...existing, status, fulfillmentStatus: status },
-      status,
-    );
+  if (statusChanged) {
+    const updatedOrder = await db.getOrderById(id);
+    if (!updatedOrder) throw new Error(`Order ${id} disappeared after its fulfillment was updated.`);
+    if (status === "cancelled") {
+      await sendOrderCancellationToCustomer(updatedOrder, cancellationReason);
+    } else {
+      await sendOrderStatusUpdateToCustomer(updatedOrder, status);
+    }
   }
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);

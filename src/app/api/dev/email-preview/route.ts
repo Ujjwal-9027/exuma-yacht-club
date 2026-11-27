@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Order } from "@/db/schema";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { buildTransactionalOrderEmail } from "@/lib/transactional-email";
 
 export async function GET(request: Request) {
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
   };
 
   if (kind === "admin") {
-    const appUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+    const appUrl = getAppBaseUrl();
     const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#0D2935"><h1 style="color:#0D2935">New Shop Order ${mockOrder.orderNumber} — Exuma Yacht Club</h1><p><a href="${appUrl}/admin/orders/${mockOrder.id}">View in order dashboard</a></p><h2>Customer</h2><p>${mockOrder.customerName}<br>${mockOrder.email}<br>${mockOrder.phone}</p><h2>Items</h2><ul>${mockOrder.items.map((item) => `<li>${item.name} — ${item.qty} × ${item.size ?? ""} ${item.color ?? ""}</li>`).join("")}</ul><h2>Delivery</h2><p>${mockOrder.fulfillment === "ship" ? `Standard shipping — $25.00<br>14 Harbour Drive, George Town, Great Exuma, The Bahamas` : "Pickup"}</p><p><strong>Paid: $187.00</strong><br>Payment: Paid · Stripe<br>Reference: pi_preview_123456</p></body></html>`;
     return new NextResponse(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   }

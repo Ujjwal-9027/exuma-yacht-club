@@ -43,6 +43,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<CartItem>[];
         if (Array.isArray(parsed)) {
+          // Read browser-only storage after mount to keep server and hydration output aligned.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setItems(
             parsed
               .filter(

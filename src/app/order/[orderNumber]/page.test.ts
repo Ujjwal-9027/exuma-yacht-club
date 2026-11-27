@@ -68,6 +68,31 @@ describe("public order confirmation access", () => {
     expect(mocks.getOrderByNumber).toHaveBeenCalledWith(order.orderNumber);
   });
 
+  it("shows carrier tracking details and a carrier tracking link when available", async () => {
+    const trackedOrder: Order = {
+      ...order,
+      fulfillment: "ship",
+      shippingCarrier: "UPS",
+      trackingNumber: "1Z 123",
+    };
+    mocks.getOrderByNumber.mockResolvedValue(trackedOrder);
+    mocks.getCookie.mockReturnValue({
+      name: orderAccessCookieName(order.orderNumber),
+      value: accessToken,
+    });
+
+    const result = await OrderPage(props);
+    const renderedTree = JSON.stringify(result);
+
+    expect(renderedTree).toContain("Tracking");
+    expect(renderedTree).toContain("UPS");
+    expect(renderedTree).toContain("1Z 123");
+    expect(renderedTree).toContain(
+      "https://www.ups.com/track?tracknum=1Z%20123",
+    );
+    expect(renderedTree).toContain("Track Your Shipment");
+  });
+
   it("preserves authenticated admin access without a customer token", async () => {
     mocks.isAdminAuthed.mockResolvedValue(true);
 

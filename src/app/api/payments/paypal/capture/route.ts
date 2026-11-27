@@ -46,7 +46,7 @@ async function capturePayment(
     amountPaidCents !== order.totalCents ||
     capture.amount?.currency_code?.toLowerCase() !== order.currency.toLowerCase()
   ) {
-    console.error("PayPal capture did not match the saved order:", { orderNumber });
+    console.error("PayPal capture did not match the saved order.");
     return { ok: false, status: 402, error: "PayPal payment could not be verified." };
   }
 
@@ -93,7 +93,7 @@ async function capturePayment(
   } catch (error) {
     console.error(
       "PayPal order notification processing failed:",
-      error instanceof Error ? error.message : error,
+      error instanceof Error ? error.name : "Unknown error",
     );
   }
 
@@ -113,7 +113,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error(
       "PayPal capture failed:",
-      error instanceof Error ? error.message : error,
+      error instanceof Error ? error.name : "Unknown error",
     );
     result = { ok: false, status: 502, error: "PayPal payment could not be confirmed." };
   }
@@ -152,7 +152,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error(
       "PayPal capture failed:",
-      error instanceof Error ? error.message : error,
+      error instanceof Error ? error.name : "Unknown error",
     );
     return NextResponse.json(
       { ok: false, error: "PayPal payment could not be confirmed." },

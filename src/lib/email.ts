@@ -102,13 +102,23 @@ export function getEmailProvider(): EmailProvider {
 
 let warned = false;
 
+function emailDeliveryEnabled(): boolean {
+  if (process.env.VERCEL_ENV === "preview") return false;
+  if (process.env.NODE_ENV === "production") {
+    return process.env.EMAIL_DELIVERY_ENABLED === "true";
+  }
+  return process.env.ALLOW_NONPRODUCTION_EMAILS === "true";
+}
+
 async function sendWithRetry(provider: EmailProvider, message: EmailMessage): Promise<boolean> {
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       await provider.send(message);
       return true;
     } catch (error) {
-      console.error(`[email] ${provider.id} attempt ${attempt} failed:`, error);
+      console.error(
+        `[email] ${provider.id} attempt ${attempt} failed (${error instanceof Error ? error.name : "Unknown error"}).`,
+      );
       if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 250));
     }
   }
@@ -117,17 +127,20 @@ async function sendWithRetry(provider: EmailProvider, message: EmailMessage): Pr
 
 /** Fire-and-log email send. Never throws — notifications must not break requests. */
 export async function sendNotification(message: EmailMessage): Promise<boolean> {
+  if (!emailDeliveryEnabled()) {
+    console.info("[email] external email delivery is disabled outside production.");
+    return false;
+  }
+
   const provider = getEmailProvider();
   const target = message.to;
   if (!provider.configured || !target) {
     if (!warned) {
       console.warn(
-        "Email provider / sender / notification recipient not configured — " +
-          "notifications are being logged to the server console instead.",
+        "Email provider, sender, or notification recipient is not configured; notification was skipped.",
       );
       warned = true;
     }
-    console.info(`[email:dev] "${message.subject}" → ${target ?? "(no recipient)"}`);
     return false;
   }
   return sendWithRetry(provider, { ...message, to: target });
@@ -135,6 +148,11 @@ export async function sendNotification(message: EmailMessage): Promise<boolean> 
 
 /** Customer-facing transactional email (order confirmations). Never throws. */
 export async function sendCustomerEmail(message: EmailMessage): Promise<boolean> {
+  if (!emailDeliveryEnabled()) {
+    console.info("[email] external email delivery is disabled outside production.");
+    return false;
+  }
+
   const provider = getEmailProvider();
   if (!provider.configured) {
     if (!warned) {

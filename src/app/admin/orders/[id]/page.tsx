@@ -168,6 +168,8 @@ const actionMessages: Record<string, string> = {
     "The email provider did not confirm delivery. No successful send was recorded.",
   "tracking-url":
     "Enter a valid HTTP or HTTPS tracking URL no longer than 2,048 characters.",
+  "fulfilment-conflict":
+    "This order changed while you were editing it. Review the latest details and try again.",
 };
 
 const noticeMessages: Record<string, string> = {

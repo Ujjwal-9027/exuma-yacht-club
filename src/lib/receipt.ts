@@ -134,11 +134,14 @@ export function buildBrandedReceiptHtml(data: ReceiptData): string {
         data.shippingAddress.addressLine2,
         [data.shippingAddress.city, data.shippingAddress.region, data.shippingAddress.postalCode].filter(Boolean).join(", "),
         data.shippingAddress.country,
-      ].filter(Boolean)
+      ].filter((line): line is string => Boolean(line))
     : ["Exuma Yacht Club marina gift shop", "Queen's Highway, George Town, The Bahamas"];
   const address = addressLines.map((line) => escapeHtml(line)).join("<br>");
   const rows = data.items.map((item) => {
-    const variant = [item.size, item.color].filter(Boolean).map(escapeHtml).join(" · ");
+    const variant = [item.size, item.color]
+      .filter((value): value is string => Boolean(value))
+      .map(escapeHtml)
+      .join(" · ");
     return `<tr><td style="padding:14px 8px;border-bottom:1px solid #E7DCC6;color:#0D2935;font-size:14px;line-height:20px;"><strong>${escapeHtml(item.name)}</strong>${variant ? `<br><span style="color:#6B7477;font-size:12px;">${variant}</span>` : ""}</td><td style="padding:14px 6px;border-bottom:1px solid #E7DCC6;text-align:center;color:#405054;font-size:13px;">${item.qty}</td><td style="padding:14px 6px;border-bottom:1px solid #E7DCC6;text-align:right;color:#405054;font-size:13px;white-space:nowrap;">${formatMoney(item.priceCents, data.currency)}</td><td style="padding:14px 0;border-bottom:1px solid #E7DCC6;text-align:right;color:#0D2935;font-size:13px;font-weight:bold;white-space:nowrap;">${formatMoney(item.priceCents * item.qty, data.currency)}</td></tr>`;
   }).join("");
   const summaryRow = (label: string, value: string) =>

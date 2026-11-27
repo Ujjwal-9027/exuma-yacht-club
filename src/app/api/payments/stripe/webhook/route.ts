@@ -23,7 +23,10 @@ export async function POST(request: Request) {
     const rawBody = await request.text();
     event = stripeClient().webhooks.constructEvent(rawBody, signature, secret);
   } catch (error) {
-    console.error("Stripe webhook signature verification failed:", error instanceof Error ? error.message : error);
+    console.error(
+      "Stripe webhook signature verification failed:",
+      error instanceof Error ? error.name : "Unknown error",
+    );
     return NextResponse.json({ error: "Invalid Stripe signature." }, { status: 400 });
   }
 
@@ -87,7 +90,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("Stripe webhook processing failed:", error instanceof Error ? error.message : error);
+    console.error(
+      "Stripe webhook processing failed:",
+      error instanceof Error ? error.name : "Unknown error",
+    );
     return NextResponse.json({ error: "Webhook processing failed." }, { status: 500 });
   }
 }

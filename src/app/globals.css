@@ -169,7 +169,7 @@ button.header-plain:hover {
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   font-weight: 600;
-  color: var(--color-gold-600);
+  color: #765d37;
 }
 
 /* Thin gold rule used beneath section headings */

@@ -75,21 +75,13 @@ export default async function HomePage() {
     <>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="relative flex h-[72svh] min-h-[580px] max-h-[700px] items-center overflow-hidden bg-navy-950">
-        <Image
-          src={getPublicAssetPath("/images/hero.jpg")}
-          alt="Aerial view of yachts and sailboats moored on turquoise water at Exuma Yacht Club"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center"
-        />
         <video
           autoPlay
           muted
           loop
           playsInline
           preload="metadata"
-          poster="/test/hero.jpg"
+          poster="/test/hero-poster.webp"
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-cover object-center"
         >
@@ -447,15 +439,25 @@ export default async function HomePage() {
               </Reveal>
             </div>
             <Reveal delay={100}>
-              <div className="h-full min-h-[380px] overflow-hidden border border-sand-300 bg-white">
-                <iframe
-                  title="Map showing Exuma Yacht Club on Queen's Highway, George Town, Great Exuma"
-                  src={site.mapsEmbed}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className="h-full min-h-[380px] w-full border-0"
-                  allowFullScreen
-                />
+              <div className="flex h-full min-h-[380px] flex-col items-center justify-center border border-sand-300 bg-ivory-100 p-8 text-center">
+                <MapPin className="h-8 w-8 text-gold-700" aria-hidden="true" />
+                <h3 className="mt-4 font-display text-2xl text-navy-900">
+                  Find Us on Elizabeth Harbour
+                </h3>
+                <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-700">
+                  Queen&apos;s Highway, George Town, Great Exuma, The Bahamas
+                </p>
+                <p className="mt-2 text-xs font-medium text-ink-700">
+                  {site.coordinates.display}
+                </p>
+                <ButtonLink
+                  href={site.googleMapsReviewsUrl}
+                  variant="primary"
+                  external
+                  className="mt-6"
+                >
+                  Open Google Maps
+                </ButtonLink>
               </div>
             </Reveal>
           </div>

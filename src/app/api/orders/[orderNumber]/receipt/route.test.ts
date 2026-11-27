@@ -24,7 +24,8 @@ vi.mock("@/lib/email", () => ({
   getEmailProvider: () => ({ configured: true, send: mocks.sendEmail }),
 }));
 vi.mock("@/lib/receipt", () => ({
-  buildReceiptHtml: () => "<p>receipt</p>",
+  buildBrandedReceiptHtml: () => "<p>receipt</p>",
+  buildReceiptText: () => "receipt",
   toReceiptData: () => ({}),
 }));
 

@@ -4,6 +4,7 @@ import { escapeHtml, sendCustomerEmail, sendNotification } from "@/lib/email";
 import { buildInquiryNotificationEmail } from "@/lib/inquiry-email";
 import { getManagedSiteSettings } from "@/lib/managed-site";
 import { buildTransactionalOrderEmail } from "@/lib/transactional-email";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 function row(label: string, value: string | null | undefined): string {
   if (!value) return "";
@@ -39,7 +40,7 @@ export async function notifyNewOrder(order: Order): Promise<boolean> {
         `<li style="font-size:13px;margin-bottom:6px">${escapeHtml(i.name)}${i.size ? ` · ${escapeHtml(i.size)}` : ""}${i.color ? ` · ${escapeHtml(i.color)}` : ""} × ${i.qty} — <strong>${formatMoney(i.priceCents * i.qty, order.currency)}</strong></li>`,
     )
     .join("");
-  const appUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const appUrl = getAppBaseUrl();
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:680px;color:#0D2935">
       <h2 style="color:#0c2733;margin:0 0 12px">New Shop Order ${escapeHtml(order.orderNumber)} — Exuma Yacht Club</h2>

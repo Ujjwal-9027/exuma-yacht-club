@@ -1,4 +1,4 @@
-import { MongoClient, type Collection, type Db, type Document } from "mongodb";
+import { Binary, MongoClient, type Collection, type Db, type Document } from "mongodb";
 import type {
   Inquiry,
   InquiryNote,
@@ -15,6 +15,13 @@ const globalForDb = globalThis as typeof globalThis & {
   __exumaMongoClient?: MongoClient;
   __exumaMongoDb?: Db;
   __exumaMongoDbPromise?: Promise<Db>;
+};
+
+type ProductImageDocument = Document & {
+  _id: string;
+  contentType: string;
+  data: Binary;
+  createdAt: Date;
 };
 
 function client(): MongoClient {
@@ -376,6 +383,21 @@ export const db = {
   async setOrderStatus(id: number, status: string, fields: Partial<Order> = {}) {
     await (await collection<Order>("orders")).updateOne({ id }, { $set: { status, fulfillmentStatus: status, ...fields, updatedAt: new Date() } });
   },
+  async transitionOrderStatus(
+    id: number,
+    expectedStatus: string,
+    expectedFulfillmentStatus: string | undefined,
+    status: string,
+    fields: Partial<Order> = {},
+  ): Promise<boolean> {
+    const filter: Document = { id, status: expectedStatus };
+    filter.fulfillmentStatus = expectedFulfillmentStatus ?? { $exists: false };
+    const result = await (await collection<Order>("orders")).updateOne(
+      filter,
+      { $set: { status, fulfillmentStatus: status, ...fields, updatedAt: new Date() } },
+    );
+    return result.modifiedCount === 1;
+  },
   async markOrderPaid(orderNumber: string, fields: {
     paymentMethod?: string;
     paymentReference: string;
@@ -622,6 +644,26 @@ export const db = {
   },
   async count(collectionName: "products" | "orders" | "inquiries", filter: Record<string, unknown> = {}) {
     return (await collection(collectionName)).countDocuments(filter);
+  },
+  async saveProductImage(id: string, contentType: string, data: Uint8Array): Promise<void> {
+    const images = await collection<ProductImageDocument>("product_images");
+    await images.insertOne({
+      _id: id,
+      contentType,
+      data: new Binary(Buffer.from(data)),
+      createdAt: new Date(),
+    });
+  },
+  async getProductImage(id: string): Promise<{ contentType: string; data: Uint8Array } | null> {
+    const image = await collection<ProductImageDocument>("product_images").then((images) =>
+      images.findOne({ _id: id }),
+    );
+    return image ? { contentType: image.contentType, data: image.data.value() } : null;
+  },
+  async deleteProductImage(id: string): Promise<boolean> {
+    const images = await collection<ProductImageDocument>("product_images");
+    const result = await images.deleteOne({ _id: id });
+    return result.deletedCount === 1;
   },
   async rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
     const rates = await collection<{ key: string; count: number; resetAt: Date }>("rate_limits");

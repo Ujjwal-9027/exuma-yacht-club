@@ -10,6 +10,7 @@
  */
 
 import { paypalProvider } from "@/lib/payments/paypal";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 export type CheckoutInput = {
   orderNumber: string;
@@ -56,7 +57,7 @@ const stripeProvider: PaymentProvider = {
   async createCheckout(input) {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (!secretKey) throw new Error("Stripe is not configured on the server.");
-    const appUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+    const appUrl = getAppBaseUrl();
     const stripe = new Stripe(secretKey, { apiVersion: "2026-11-18.endive" });
     if (!Number.isSafeInteger(input.totalCents) || input.totalCents < 1) {
       throw new Error("Stripe requires a valid order total.");

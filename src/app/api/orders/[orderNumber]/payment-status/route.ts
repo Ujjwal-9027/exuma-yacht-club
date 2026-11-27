@@ -58,7 +58,10 @@ export async function GET(
         order = await db.getOrderByNumber(orderNumber) ?? order;
       }
     } catch (error) {
-      console.error("Stripe payment status verification failed:", error instanceof Error ? error.message : error);
+      console.error(
+        "Stripe payment status verification failed:",
+        error instanceof Error ? error.name : "Unknown error",
+      );
     }
   }
 

@@ -15,6 +15,7 @@ import { PaymentStatusCheck } from "@/components/payment-status-check";
 import { PAYMENT_REFERENCE_PLACEHOLDER, toReceiptData } from "@/lib/receipt";
 import { hasOrderAccess, orderAccessCookieName } from "@/lib/order-access";
 import { hasOrderLookupAccess, ORDER_LOOKUP_COOKIE } from "@/lib/order-lookup-access";
+import { getCarrierTrackingUrl } from "@/lib/shipping-tracking";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -42,6 +43,11 @@ export default async function OrderPage({ params }: Props) {
     orderAccessCookieName(orderNumber),
   )?.value;
   const lookupToken = cookieStore.get(ORDER_LOOKUP_COOKIE)?.value;
+  const trackingUrl = getCarrierTrackingUrl(
+    order?.shippingCarrier,
+    order?.trackingNumber,
+    order?.trackingUrl,
+  );
   if (
     !hasOrderAccess(order, accessToken, await isAdminAuthed()) &&
     !(order && hasOrderLookupAccess(order, lookupToken))
@@ -174,6 +180,29 @@ export default async function OrderPage({ params }: Props) {
                     : "Collect at the dock (marina gift shop)"}
                 </dd>
               </div>
+              {(order.shippingCarrier || order.trackingNumber || trackingUrl) && (
+                <div>
+                  <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-600">
+                    Tracking
+                  </dt>
+                  <dd className="mt-1 text-ink-700">
+                    {order.shippingCarrier && <span>{order.shippingCarrier}</span>}
+                    {order.trackingNumber && (
+                      <span className="block break-all">{order.trackingNumber}</span>
+                    )}
+                    {trackingUrl && (
+                      <a
+                        href={trackingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex border border-navy-900 bg-navy-900 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-ivory-50 transition-colors hover:bg-transparent hover:text-navy-900"
+                      >
+                        Track Your Shipment
+                      </a>
+                    )}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-600">
                   Payment

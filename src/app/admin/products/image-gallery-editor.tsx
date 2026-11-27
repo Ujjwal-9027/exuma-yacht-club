@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { ImagePlus, Loader2, Star, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ImagePlus, Loader2, Star, Upload, X } from "lucide-react";
 import type { ProductImage } from "@/db/schema";
 
 type GalleryItem = ProductImage & {
@@ -41,6 +41,21 @@ export function ImageGalleryEditor({
   const [message, setMessage] = useState<string | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    if (!form) return;
+
+    const preventIncompleteUploadSubmit = (event: SubmitEvent) => {
+      if (items.some((item) => item.file && item.status !== "uploaded")) {
+        event.preventDefault();
+        setMessage("Wait for image uploads to finish or remove failed images before saving.");
+      }
+    };
+
+    form.addEventListener("submit", preventIncompleteUploadSubmit);
+    return () => form.removeEventListener("submit", preventIncompleteUploadSubmit);
+  }, [items]);
 
   const serialized = useMemo(
     () =>
@@ -85,7 +100,10 @@ export function ImageGalleryEditor({
         progress: 0,
       });
     }
-    if (additions.length > 0) setItems((current) => [...current, ...additions]);
+    if (additions.length > 0) {
+      setItems((current) => [...current, ...additions]);
+      additions.forEach(uploadItem);
+    }
     if (fileList.length !== additions.length)
       setMessage(
         "Some files were skipped. Use JPEG, PNG, WebP, or GIF images up to 5 MB each.",
@@ -119,25 +137,48 @@ export function ImageGalleryEditor({
     };
     request.onload = () => {
       try {
-        const result = JSON.parse(request.responseText) as {
-          results?: Array<{ ok: boolean; url?: string; error?: string }>;
+        let responseBody: unknown;
+        try {
+          responseBody = JSON.parse(request.responseText);
+        } catch {
+          throw new Error("Image upload failed. Try again.");
+        }
+        if (!responseBody || typeof responseBody !== "object") {
+          throw new Error("Image upload failed. Try again.");
+        }
+        const result = responseBody as {
+          error?: unknown;
+          results?: Array<{ ok?: unknown; url?: unknown; error?: unknown }>;
         };
+        if (request.status < 200 || request.status >= 300) {
+          throw new Error(
+            typeof result.error === "string"
+              ? result.error
+              : "Image upload failed. Try again.",
+          );
+        }
         const uploaded = result.results?.[0];
-        if (!uploaded?.ok || !uploaded.url)
-          throw new Error(uploaded?.error ?? "Upload failed.");
+        if (uploaded?.ok !== true || typeof uploaded.url !== "string" || !uploaded.url) {
+          throw new Error(
+            typeof uploaded?.error === "string" ? uploaded.error : "Upload failed.",
+          );
+        }
+        const uploadedUrl = uploaded.url;
         setItems((current) =>
           current.map((entry) =>
             entry.id === item.id
               ? {
                   ...entry,
-                  url: uploaded.url!,
-                  preview: uploaded.url!,
+                  url: uploadedUrl,
+                  preview: uploadedUrl,
                   status: "uploaded",
                   progress: 100,
+                  file: undefined,
                 }
               : entry,
           ),
         );
+        if (item.preview.startsWith("blob:")) URL.revokeObjectURL(item.preview);
       } catch (error) {
         setItems((current) =>
           current.map((entry) =>
@@ -166,22 +207,31 @@ export function ImageGalleryEditor({
     request.send(data);
   }
 
-  function uploadReady() {
+  async function removeItem(item: GalleryItem) {
     setMessage(null);
-    items
-      .filter((item) => item.status === "ready" || item.status === "error")
-      .forEach(uploadItem);
-  }
-
-  function removeItem(item: GalleryItem) {
-    setItems((current) => current.filter((entry) => entry.id !== item.id));
-    if (item.url.startsWith("/uploads/products/")) {
-      void fetch("/api/admin/products/images", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: item.url }),
-      });
+    if (item.url.startsWith("/api/products/images/")) {
+      try {
+        const response = await fetch("/api/admin/products/images", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: item.url }),
+        });
+        const result: unknown = await response.json().catch(() => null);
+        const errorMessage =
+          result && typeof result === "object" && "error" in result &&
+          typeof result.error === "string"
+            ? result.error
+            : "Image could not be deleted. Try again.";
+        if (!response.ok) throw new Error(errorMessage);
+      } catch (error) {
+        setMessage(
+          error instanceof Error ? error.message : "Image could not be deleted. Try again.",
+        );
+        return;
+      }
     }
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+    if (item.preview.startsWith("blob:")) URL.revokeObjectURL(item.preview);
   }
 
   function moveItem(from: number, to: number) {
@@ -264,7 +314,8 @@ export function ImageGalleryEditor({
                   type="button"
                   aria-label={`Remove ${item.name}`}
                   onClick={() => removeItem(item)}
-                  className="absolute right-2 top-2 grid h-8 w-8 place-items-center bg-white/90 text-[#8f3526] shadow-sm hover:bg-white"
+                  disabled={item.status === "uploading"}
+                  className="absolute right-2 top-2 grid h-8 w-8 place-items-center bg-white/90 text-[#8f3526] shadow-sm hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -288,9 +339,16 @@ export function ImageGalleryEditor({
                 </div>
               )}
               {item.status === "error" && (
-                <p role="alert" className="mt-2 text-xs text-[#8f3526]">
-                  {item.error}
-                </p>
+                <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#8f3526]">
+                  <p role="alert">{item.error}</p>
+                  <button
+                    type="button"
+                    onClick={() => uploadItem(item)}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Retry
+                  </button>
+                </div>
               )}
               {item.status === "uploaded" && (
                 <p className="mt-2 text-xs text-green-700">
@@ -334,37 +392,13 @@ export function ImageGalleryEditor({
                   />{" "}
                   {item.isMain ? "Main image" : "Make main"}
                 </button>
-                {item.status === "ready" || item.status === "error" ? (
-                  <button
-                    type="button"
-                    onClick={() => uploadItem(item)}
-                    className="inline-flex items-center gap-1 text-navy-900 underline underline-offset-2"
-                  >
-                    <Upload className="h-3.5 w-3.5" /> Upload
-                  </button>
-                ) : item.status === "uploading" ? (
+                {item.status === "uploading" ? (
                   <Loader2 className="h-4 w-4 animate-spin text-gold-600" />
-                ) : (
-                  <Trash2
-                    className="h-3.5 w-3.5 text-ink-300"
-                    aria-hidden="true"
-                  />
-                )}
+                ) : null}
               </div>
             </div>
           ))}
         </div>
-      )}
-      {items.some(
-        (item) => item.status === "ready" || item.status === "error",
-      ) && (
-        <button
-          type="button"
-          onClick={uploadReady}
-          className="mt-4 border border-navy-900 bg-navy-900 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory-50 hover:bg-transparent hover:text-navy-900"
-        >
-          Upload selected images
-        </button>
       )}
       {message && (
         <p role="status" className="mt-3 text-xs text-[#8f3526]">

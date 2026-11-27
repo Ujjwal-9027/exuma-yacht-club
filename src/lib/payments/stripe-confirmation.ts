@@ -15,11 +15,7 @@ export async function confirmStripePayment(input: {
     order.totalCents !== input.amountPaidCents ||
     order.currency.toLowerCase() !== input.currency.toLowerCase()
   ) {
-    console.error("Stripe amount mismatch:", {
-      orderNumber: input.orderNumber,
-      expected: order.totalCents,
-      received: input.amountPaidCents,
-    });
+    console.error("Stripe payment verification failed: amount or currency mismatch.");
     return { status: "mismatch" as const };
   }
 

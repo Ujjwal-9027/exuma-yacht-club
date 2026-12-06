@@ -58,4 +58,34 @@ describe("transactional shipment email", () => {
     expect(email.html).not.toContain("Track Your Shipment");
     expect(email.text).not.toContain("Tracking:");
   });
+
+  it("uses the branded confirmation layout for admin order notifications", () => {
+    const adminOrder = {
+      ...order,
+      notes: "Leave the package at the dock.",
+      paymentReference: "payment-123",
+    };
+    const dashboardUrl = "https://example.com/admin/orders/21";
+    const email = buildTransactionalOrderEmail(
+      adminOrder,
+      "pending",
+      undefined,
+      dashboardUrl,
+    );
+
+    expect(email.subject).toBe(
+      "New Shop Order EYC-TRACK123 — Exuma Yacht Club",
+    );
+    expect(email.html).toContain("New shop order received");
+    expect(email.html).toContain("Order items");
+    expect(email.html).toContain(
+      `href="${dashboardUrl}"`,
+    );
+    expect(email.html).toContain("Leave the package at the dock.");
+    expect(email.text).toContain("Payment reference: payment-123");
+    expect(email.text).toContain("Order notes: Leave the package at the dock.");
+    expect(email.text).toContain(
+      `View this order in the admin dashboard: ${dashboardUrl}`,
+    );
+  });
 });

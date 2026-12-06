@@ -1,15 +1,9 @@
 import type { Inquiry, Order } from "@/db/schema";
-import { formatMoney } from "@/lib/format";
-import { escapeHtml, sendCustomerEmail, sendNotification } from "@/lib/email";
+import { sendCustomerEmail, sendNotification } from "@/lib/email";
 import { buildInquiryNotificationEmail } from "@/lib/inquiry-email";
 import { getManagedSiteSettings } from "@/lib/managed-site";
 import { buildTransactionalOrderEmail } from "@/lib/transactional-email";
 import { getAppBaseUrl } from "@/lib/app-url";
-
-function row(label: string, value: string | null | undefined): string {
-  if (!value) return "";
-  return `<tr><td style="padding:4px 12px 4px 0;color:#666;font-size:13px;vertical-align:top">${label}</td><td style="padding:4px 0;font-size:13px">${escapeHtml(value)}</td></tr>`;
-}
 
 export async function notifyNewInquiry(inquiry: Inquiry): Promise<void> {
   const settings = await getManagedSiteSettings();
@@ -25,48 +19,17 @@ export async function notifyNewInquiry(inquiry: Inquiry): Promise<void> {
 
 export async function notifyNewOrder(order: Order): Promise<boolean> {
   const settings = await getManagedSiteSettings();
-  const paymentStatus = order.paymentStatus.toLowerCase();
-  const paymentLabel = paymentStatus === "paid"
-    ? "Paid"
-    : paymentStatus === "pending"
-      ? "Payment pending"
-      : paymentStatus === "refunded"
-        ? "Refunded"
-        : paymentStatus.charAt(0).toUpperCase() + paymentStatus.slice(1);
-  const totalLabel = paymentStatus === "paid" ? "Order total" : "Total due";
-  const items = order.items
-    .map(
-      (i) =>
-        `<li style="font-size:13px;margin-bottom:6px">${escapeHtml(i.name)}${i.size ? ` · ${escapeHtml(i.size)}` : ""}${i.color ? ` · ${escapeHtml(i.color)}` : ""} × ${i.qty} — <strong>${formatMoney(i.priceCents * i.qty, order.currency)}</strong></li>`,
-    )
-    .join("");
-  const appUrl = getAppBaseUrl();
-  const html = `
-    <div style="font-family:system-ui,sans-serif;max-width:680px;color:#0D2935">
-      <h2 style="color:#0c2733;margin:0 0 12px">New Shop Order ${escapeHtml(order.orderNumber)} — Exuma Yacht Club</h2>
-      <p style="font-size:13px"><a href="${escapeHtml(`${appUrl}/admin/orders/${order.id}`)}">View in order dashboard</a></p>
-      <table style="border-collapse:collapse;width:100%">
-        ${row("Customer", order.customerName)}
-        ${row("Email", order.email)}
-        ${row("Phone", order.phone)}
-        ${row("Payment", paymentLabel)}
-        ${row("Payment reference", order.paymentReference)}
-        ${row("Delivery", order.fulfillment === "ship" ? `${order.shippingMethodId === "miami_local" ? "Local" : order.deliverySpeed === "priority" ? "Priority" : "Standard"} delivery to ${order.shippingAddress?.city ?? "address"} (${formatMoney(order.shippingFeeCents ?? 0, order.currency)})` : "Collect at the dock")}
-        ${row("Shipping address", order.shippingAddress ? [
-          order.shippingAddress.addressLine1,
-          order.shippingAddress.addressLine2,
-          [order.shippingAddress.city, order.shippingAddress.region, order.shippingAddress.postalCode].filter(Boolean).join(", "),
-          order.shippingAddress.country,
-        ].filter(Boolean).join(" / ") : null)}
-        ${row("Notes", order.notes)}
-      </table>
-      <ul style="padding-left:18px;margin:12px 0">${items}</ul>
-      <p style="font-size:14px"><strong>${totalLabel}: ${formatMoney(order.totalCents, order.currency)}</strong></p>
-    </div>`;
+  const email = buildTransactionalOrderEmail(
+    order,
+    "pending",
+    settings.orderStatusEmailTemplates,
+    `${getAppBaseUrl()}/admin/orders/${order.id}`,
+  );
   return sendNotification({
     to: settings.orderNotificationEmail ?? "",
-    subject: `New Shop Order ${order.orderNumber} — Exuma Yacht Club`,
-    html,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
     replyTo: order.email,
   });
 }

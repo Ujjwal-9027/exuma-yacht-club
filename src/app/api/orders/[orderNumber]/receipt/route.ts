@@ -70,7 +70,7 @@ export async function POST(req: Request, { params }: Props) {
         {
           ok: false,
           error:
-            "Gmail rejected the SMTP login. Use a Gmail App Password, not your regular Gmail password.",
+            "Your SMTP server rejected the login. Check the SMTP username and password, and use an app-specific password if your email provider requires one.",
         },
         { status: 502 },
       );

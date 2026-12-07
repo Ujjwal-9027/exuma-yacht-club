@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createOrder: vi.fn(),
+  rateLimitDb: vi.fn(async () => true),
 }));
 
 vi.mock("@/db", () => ({ db: { createOrder: mocks.createOrder } }));
@@ -10,16 +11,37 @@ vi.mock("@/lib/server-utils", () => ({
   clean: (value: unknown, maxLength: number) =>
     typeof value === "string" ? value.trim().slice(0, maxLength) : "",
   clientKey: () => "test-client",
-  rateLimitDb: async () => true,
+  rateLimitDb: mocks.rateLimitDb,
 }));
 
 import { POST } from "@/app/api/orders/route";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("POST orders production payment guard", () => {
+  it("logs the failed order stage without exposing exception details", async () => {
+    mocks.rateLimitDb.mockRejectedValueOnce(new Error("private diagnostic"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const request = new Request("https://example.test/api/orders", {
+      method: "POST",
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(500);
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Order creation failed during database rate limit:",
+      "Error",
+    );
+    expect(errorSpy).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "private diagnostic",
+    );
+  });
+
   it("rejects client-selected demo payments without creating a paid order", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const request = new Request("https://example.test/api/orders", {

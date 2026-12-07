@@ -38,6 +38,7 @@ type IncomingItem = {
 export async function POST(req: Request) {
   const reserved: { slug: string; qty: number; size: string | null; color: string | null }[] = [];
   let orderPersisted = false;
+  let failureStage = "database rate limit";
   try {
     if (!(await rateLimitDb(`order:${clientKey(req)}`, 5, 60_000))) {
       return NextResponse.json(
@@ -158,6 +159,7 @@ export async function POST(req: Request) {
       incoming.push({ slug, size, color, qty });
     }
 
+    failureStage = "product lookup";
     const dbProducts = await db.getProductsBySlugs([...new Set(incoming.map((i) => i.slug))]);
 
     const catalog = new Map(dbProducts.map((p) => [p.slug, p]));
@@ -216,6 +218,7 @@ export async function POST(req: Request) {
       });
     }
 
+    failureStage = "shipping quote";
     const quote = await calculateShippingQuote(fulfillment, shippingAddress, subtotal, 0);
     const shippingCountry = fulfillment === "ship"
       ? normalizeCountry(shippingAddress?.country ?? "")
@@ -251,6 +254,7 @@ export async function POST(req: Request) {
     const shippingFeeCents = selectedMethod.feeCents;
     const totalCents = quote.subtotalCents + shippingFeeCents + quote.taxCents + quote.additionalFeeCents;
 
+    failureStage = "inventory reservation";
     for (const item of items) {
       if (!(await db.reserveProductStock(item.slug, item.qty, item.size, item.color))) {
         for (const previous of reserved) await db.releaseProductStock(previous.slug, previous.qty, previous.size, previous.color);
@@ -264,6 +268,7 @@ export async function POST(req: Request) {
 
     const orderNumber0 = makeOrderNumber();
     const accessToken = createOrderAccessToken();
+    failureStage = "payment checkout";
     const checkout = demoPayment
       ? { paymentMethod: demoPaymentMethod, paymentStatus: "paid" as const }
       : await getPaymentProvider().createCheckout({
@@ -285,6 +290,7 @@ export async function POST(req: Request) {
         });
     // Retry a few times in the unlikely event of an order-number collision.
     let orderNumber = "";
+    failureStage = "order persistence";
     for (let attempt = 0; attempt < 3; attempt += 1) {
       orderNumber = attempt === 0 ? orderNumber0 : makeOrderNumber();
       try {
@@ -324,6 +330,7 @@ export async function POST(req: Request) {
             customerAccessTokenHash: hashOrderAccessToken(accessToken),
           });
         orderPersisted = true;
+          failureStage = "post-order notifications";
         if (created.paymentStatus === "paid") {
           await notifyNewOrder(created);
           const sent = await sendOrderConfirmationToCustomer(created);
@@ -374,7 +381,7 @@ export async function POST(req: Request) {
       for (const reservedItem of reserved) await db.releaseProductStock(reservedItem.slug, reservedItem.qty, reservedItem.size, reservedItem.color);
     }
     console.error(
-      "Order creation failed:",
+      `Order creation failed during ${failureStage}:`,
       err instanceof Error ? err.name : "Unknown error",
     );
     return NextResponse.json(

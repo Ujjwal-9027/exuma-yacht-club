@@ -7,6 +7,7 @@ import {
   renderOrderEmailTemplate,
 } from "@/lib/order-email-templates";
 import { getCarrierTrackingUrl } from "@/lib/shipping-tracking";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 export type TransactionalOrderStatus =
   | "pending"
@@ -70,10 +71,39 @@ function addressHtml(order: Order): string {
   ].filter((value): value is string => Boolean(value)).map((value) => escapeHtml(value)).join("<br>");
 }
 
+function isLocalhost(hostname: string): boolean {
+  return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname.toLowerCase());
+}
+
+function getEmailImageUrl(image: string, appBaseUrl: string): string | null {
+  try {
+    const baseUrl = new URL(appBaseUrl);
+    let url = new URL(image, baseUrl);
+    if (isLocalhost(url.hostname)) {
+      if (isLocalhost(baseUrl.hostname)) return null;
+      url = new URL(`${url.pathname}${url.search}${url.hash}`, baseUrl);
+    }
+    if (url.protocol !== "https:" && (process.env.NODE_ENV === "production" || url.protocol !== "http:")) {
+      return null;
+    }
+    url.username = "";
+    url.password = "";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 function itemRows(order: Order): string {
+  const appBaseUrl = order.items.some((item) => meaningful(item.image))
+    ? getAppBaseUrl()
+    : null;
   return order.items.map((item) => {
-    const image = meaningful(item.image)
-      ? `<img src="${escapeHtml(item.image!)}" width="56" height="56" alt="${escapeHtml(item.name)}" style="display:block;width:56px;height:56px;object-fit:cover;border:1px solid #E7DCC6;background:#F7F1E5;" />`
+    const imageUrl = meaningful(item.image) && appBaseUrl
+      ? getEmailImageUrl(item.image, appBaseUrl)
+      : null;
+    const image = imageUrl
+      ? `<img src="${escapeHtml(imageUrl)}" width="56" height="56" alt="${escapeHtml(item.name)}" style="display:block;width:56px;height:56px;object-fit:cover;border:1px solid #E7DCC6;background:#F7F1E5;" />`
       : `<div style="width:56px;height:56px;background:#F7F1E5;border:1px solid #E7DCC6;"></div>`;
     const variant = [item.size, item.color].filter(meaningful).map(escapeHtml).join(" · ");
     return `<tr>

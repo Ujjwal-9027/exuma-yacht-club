@@ -58,6 +58,8 @@ vi.mock("@/lib/notifications", () => ({
 vi.mock("@/lib/product-utils", () => ({
   findProductVariant: () => null,
   getCurrentPriceCents: (product: Product) => product.priceCents,
+  getMainProductImage: (product: Product) =>
+    product.images?.find((image) => image.isMain) ?? product.images?.[0] ?? null,
 }));
 
 import { POST } from "@/app/api/orders/route";
@@ -125,6 +127,34 @@ describe("POST orders customer credential", () => {
     expect(JSON.stringify(body)).not.toContain(cookie?.value);
     expect(cookie?.httpOnly).toBe(true);
     expect(hasOrderAccess(savedOrder, cookie?.value, false)).toBe(true);
+  });
+
+  it("snapshots the main product gallery image on the order item", async () => {
+    const productWithGallery: Product = {
+      ...product,
+      image: "/legacy-cap.jpg",
+      images: [
+        { id: "gallery-1", url: "/api/products/images/main", alt: "Main cap", order: 0, isMain: true },
+        { id: "gallery-2", url: "/api/products/images/alternate", alt: "Alternate cap", order: 1, isMain: false },
+      ],
+    };
+    mocks.getProductsBySlugs.mockResolvedValue([productWithGallery]);
+    const request = new Request("https://example.test/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        customerName: "Customer Name",
+        email: "customer@example.com",
+        fulfillment: "pickup",
+        items: [{ slug: product.slug, qty: 1 }],
+      }),
+    });
+
+    await POST(request);
+
+    expect(mocks.createOrder.mock.calls[0][0].items[0].image).toBe(
+      "/api/products/images/main",
+    );
   });
 
   it("recalculates the delivery fee and payment total instead of trusting client values", async () => {

@@ -10,7 +10,11 @@ import {
 } from "@/lib/shipping";
 import { notifyNewOrder, sendOrderConfirmationToCustomer } from "@/lib/notifications";
 import { randomBytes, randomUUID } from "node:crypto";
-import { findProductVariant, getCurrentPriceCents } from "@/lib/product-utils";
+import {
+  findProductVariant,
+  getCurrentPriceCents,
+  getMainProductImage,
+} from "@/lib/product-utils";
 import {
   createOrderAccessToken,
   hashOrderAccessToken,
@@ -214,7 +218,7 @@ export async function POST(req: Request) {
         qty: item.qty,
         size: item.size,
         color: item.color,
-        image: product.image,
+        image: getMainProductImage(product)?.url || product.image,
       });
     }
 

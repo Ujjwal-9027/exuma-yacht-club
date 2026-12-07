@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Order } from "@/db/schema";
 import { buildTransactionalOrderEmail } from "@/lib/transactional-email";
 
@@ -30,6 +30,10 @@ const order: Order = {
   paymentStatus: "paid",
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
 };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("transactional shipment email", () => {
   it("includes carrier, tracking number, and the clickable carrier link", () => {
@@ -87,5 +91,41 @@ describe("transactional shipment email", () => {
     expect(email.text).toContain(
       `View this order in the admin dashboard: ${dashboardUrl}`,
     );
+  });
+
+  it("uses public absolute URLs for uploaded images instead of localhost paths", () => {
+    vi.stubEnv("SITE_URL", "https://www.exumayachtclub.in");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.exumayachtclub.in");
+    vi.stubEnv("NODE_ENV", "production");
+    const email = buildTransactionalOrderEmail(
+      {
+        ...order,
+        items: [
+          {
+            slug: "eyc-cap",
+            name: "EYC Cap",
+            priceCents: 2500,
+            qty: 1,
+            image: "/api/products/images/main-id",
+          },
+          {
+            slug: "eyc-shirt",
+            name: "EYC Shirt",
+            priceCents: 3000,
+            qty: 1,
+            image: "http://localhost:3000/api/products/images/localhost-id",
+          },
+        ],
+      },
+      "pending",
+    );
+
+    expect(email.html).toContain(
+      'src="https://www.exumayachtclub.in/api/products/images/main-id"',
+    );
+    expect(email.html).toContain(
+      'src="https://www.exumayachtclub.in/api/products/images/localhost-id"',
+    );
+    expect(email.html).not.toContain('src="http://localhost');
   });
 });
